@@ -1,3 +1,35 @@
 # SpiceSharpBSIM
 
 This repository contains models that can be used with SpiceSharp.
+
+## Using the models in netlists
+
+The `SpiceSharpBSIM.Parser` project adds the models to SpiceSharp-Parser:
+
+```csharp
+var reader = new SpiceSharpReader();
+reader.UseBSIM1(); // Level 4
+reader.UseBSIM2(); // Level 5
+reader.UseBSIM3(); // Levels 8 and 49, version 3.0, 3.1, 3.2 or 3.3 (default)
+reader.UseBSIM4(); // Levels 14 and 54, version 4.7 or 4.8 (default)
+```
+
+Older BSIM4 versions use BSIM4.7, and add a warning to the validation results.
+
+### Models with a minimum and maximum size
+
+BSIM3 and BSIM4 models can be limited to a range of sizes using `lmin`, `lmax`, `wmin` and `wmax`. Add a suffix to the
+name of each model, and leave it out for the transistor:
+
+```
+M1 d g s b nch W=2u L=0.5u
+.MODEL nch.1 NMOS(LEVEL=14 LMIN=0.18u LMAX=1u WMIN=0.5u WMAX=100u ...)
+.MODEL nch.2 NMOS(LEVEL=14 LMIN=1u LMAX=10u WMIN=0.5u WMAX=100u ...)
+```
+
+- A size that is shared by two models uses the model for which it is the minimum.
+- If no model fits, then a model without suffix (`nch`) is used. If there isn't one either, the simulation throws an exception.
+- The model is chosen for each simulation, so `.STEP` with a parameter for the width or length works as expected.
+  Sweeping the width or length of the transistor directly does not change the model.
+- `wmin` and `wmax` are compared to the total width. Use `UseBSIM4(widthPerFinger: true)` or `wnflag=1` on the transistor to
+  compare them to the width of a single finger (`W/NF`) instead.
