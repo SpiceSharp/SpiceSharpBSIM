@@ -24,6 +24,8 @@ public class BSIM4ParserTests : ParserFramework
     [TestCase("level=14", typeof(BSIM4Model))]
     [TestCase("level=54 version=4.8.3", typeof(BSIM4Model))]
     [TestCase("level=14 version=4.7", typeof(BSIM4v7Model))]
+    [TestCase("level=14 version=4.6", typeof(BSIM4v6Model))]
+    [TestCase("level=54 version=4.6.5", typeof(BSIM4v6Model))]
     [TestCase("level=14 version=4.5", typeof(BSIM4v5Model))]
     [TestCase("level=54 version=4.50", typeof(BSIM4v5Model))]
     public void When_Version_Expect_Model(string parameters, Type expected)
@@ -41,16 +43,15 @@ public class BSIM4ParserTests : ParserFramework
         Assert.That(result.Models["M1"], Is.EqualTo("mod.1"));
     }
 
-    [TestCase("4.0", "BSIM4.5", typeof(BSIM4v5Model))]
-    [TestCase("4.4", "BSIM4.5", typeof(BSIM4v5Model))]
-    [TestCase("4.6.5", "BSIM4.7", typeof(BSIM4v7Model))]
-    public void When_OlderVersion_Expect_NextVersionWithWarning(string version, string used, Type expected)
+    [TestCase("4.0")]
+    [TestCase("4.4")]
+    public void When_OlderVersion_Expect_BSIM4v5WithWarning(string version)
     {
         var model = Read(Netlist("level=54 version=" + version), r => r.UseBSIM4());
         Assert.That(model.ValidationResult.HasError, Is.False);
         Assert.That(model.ValidationResult.HasWarning, Is.True);
-        Assert.That(model.ValidationResult.Select(e => e.Message), Has.All.Contains(used + " is used instead"));
-        Assert.That(model.Circuit["mod.1"], Is.TypeOf(expected));
+        Assert.That(model.ValidationResult.Select(e => e.Message), Has.All.Contains("BSIM4.5 is used instead"));
+        Assert.That(model.Circuit["mod.1"], Is.TypeOf<BSIM4v5Model>());
         Run(model);
     }
 
@@ -69,7 +70,7 @@ public class BSIM4ParserTests : ParserFramework
     [TestCase(true, "nf=10 wnflag=0", "mod.2")]
     public void When_Fingers_Expect_Bin(bool widthPerFinger, string instance, string expected)
     {
-        foreach (string version in new[] { "4.5", "4.7", "4.8" })
+        foreach (string version in new[] { "4.5", "4.6", "4.7", "4.8" })
         {
             var result = Run(Netlist($"level=14 version={version}", instance), r => r.UseBSIM4(widthPerFinger)).Single();
             Assert.That(result.Models["M1"], Is.EqualTo(expected));
@@ -77,6 +78,7 @@ public class BSIM4ParserTests : ParserFramework
     }
 
     [TestCase("4.5", typeof(BSIM4v5), typeof(BSIM4v5Model))]
+    [TestCase("4.6.5", typeof(BSIM4v6), typeof(BSIM4v6Model))]
     [TestCase("4.7", typeof(BSIM4v7), typeof(BSIM4v7Model))]
     [TestCase("4.8.3", typeof(BSIM4), typeof(BSIM4Model))]
     public void When_ModelCard_Expect_SameAsCircuit(string version, Type mosfetType, Type modelType)

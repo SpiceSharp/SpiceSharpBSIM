@@ -15,6 +15,7 @@ namespace SpiceSharpBSIMTests;
 [TestFixture("LEVEL=8 version=3.2.4")]
 [TestFixture("LEVEL=49")]
 [TestFixture("LEVEL=14 version=4.5")]
+[TestFixture("LEVEL=14 version=4.6.5")]
 [TestFixture("LEVEL=14 version=4.7")]
 [TestFixture("LEVEL=54 version=4.8.3")]
 public class BinningParserTests : ParserFramework

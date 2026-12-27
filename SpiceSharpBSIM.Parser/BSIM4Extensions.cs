@@ -3,6 +3,7 @@ using System.Linq;
 using SpiceSharp.Components;
 using SpiceSharpParser;
 using v5 = SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v5Behaviors;
+using v6 = SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors;
 using v7 = SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v7Behaviors;
 using v8 = SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors;
 
@@ -19,8 +20,8 @@ public static class BSIM4Extensions
     /// Extends a <see cref="SpiceSharpReader"/> with the BSIM4 models.
     /// </summary>
     /// <remarks>
-    /// The "version" parameter of the model decides between BSIM4.5, BSIM4.7 and BSIM4.8 (default). BSIM4.5 is also
-    /// used for older versions, and BSIM4.7 for BSIM4.6, which adds a warning to the validation results.
+    /// The "version" parameter of the model decides between BSIM4.5, BSIM4.6, BSIM4.7 and BSIM4.8 (default).
+    /// BSIM4.5 is also used for older versions, which adds a warning to the validation results.
     /// Models "name.1", "name.2", etc. are chosen based on their lmin, lmax, wmin and wmax parameters
     /// for transistors that use the model "name".
     /// </remarks>
@@ -39,6 +40,7 @@ public static class BSIM4Extensions
 
         var mosfets = reader.GetBSIMGenerator();
         mosfets.AddBinnedMosfet<BSIM4v5Model>(name => new BSIM4v5(name), widthPerFinger);
+        mosfets.AddBinnedMosfet<BSIM4v6Model>(name => new BSIM4v6(name), widthPerFinger);
         mosfets.AddBinnedMosfet<BSIM4v7Model>(name => new BSIM4v7(name), widthPerFinger);
         mosfets.AddBinnedMosfet<BSIM4Model>(name => new BSIM4(name), widthPerFinger);
     }
@@ -50,7 +52,7 @@ public static class BSIM4Extensions
         if (version.StartsWith("4.7", StringComparison.Ordinal))
             return BSIMModelVersion.For<BSIM4v7Model, v7.ModelParameters>(name => new BSIM4v7Model(name), true);
         if (version.StartsWith("4.6", StringComparison.Ordinal))
-            return BSIMModelVersion.For<BSIM4v7Model, v7.ModelParameters>(name => new BSIM4v7Model(name), false, "BSIM4.7");
+            return BSIMModelVersion.For<BSIM4v6Model, v6.ModelParameters>(name => new BSIM4v6Model(name), true);
         if (version.StartsWith("4.5", StringComparison.Ordinal))
             return BSIMModelVersion.For<BSIM4v5Model, v5.ModelParameters>(name => new BSIM4v5Model(name), true);
         if (_olderVersions.Any(v => version.StartsWith(v, StringComparison.Ordinal)))
