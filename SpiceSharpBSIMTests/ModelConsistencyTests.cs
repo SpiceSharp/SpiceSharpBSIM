@@ -20,7 +20,8 @@ namespace SpiceSharpBSIMTests;
 [TestFixture]
 public class ModelConsistencyTests : Framework
 {
-    private static readonly string[] _all = { "BSIM1", "BSIM2", "BSIM3v0", "BSIM3v1", "BSIM3v2", "BSIM3", "BSIM4" };
+    private static readonly string[] _all = { "BSIM1", "BSIM2", "BSIM3v0", "BSIM3v1", "BSIM3v2", "BSIM3", "BSIM4v7", "BSIM4" };
+    private static readonly string[] _bsim4 = { "BSIM4v7", "BSIM4" };
     private static readonly string[] _bsim3 = { "BSIM3v0", "BSIM3v1", "BSIM3v2", "BSIM3" };
     private static readonly string[] _pins = { "d", "g", "s", "b" };
 
@@ -66,7 +67,7 @@ public class ModelConsistencyTests : Framework
         "tpbswg=0.005 tcjswg=0.001 xtis=3 xtid=3 dmcg=5e-008 dmdg=5e-008 dmcgt=6e-008 dwj=4.5e-008 xgw=3e-007 " +
         "xgl=4e-008 rshg=0.4 gbmin=1e-010 rbpb=5 rbpd=15 rbps=15 rbdb=15 rbsb=15 ngcon=1";
 
-    private static double Supply(string type) => type switch { "BSIM1" or "BSIM2" => 3.0, "BSIM4" => 1.2, _ => 2.5 };
+    private static double Supply(string type) => type switch { "BSIM1" or "BSIM2" => 3.0, "BSIM4v7" or "BSIM4" => 1.2, _ => 2.5 };
 
     /// <summary>
     /// Creates a model. An override without a value removes the parameter from the model card.
@@ -81,10 +82,11 @@ public class ModelConsistencyTests : Framework
             "BSIM3v1" => new BSIM3v1Model("mod"),
             "BSIM3v2" => new BSIM3v2Model("mod"),
             "BSIM3" => new BSIM3Model("mod"),
+            "BSIM4v7" => new BSIM4v7Model("mod"),
             "BSIM4" => new BSIM4Model("mod"),
             _ => throw new ArgumentException(type)
         };
-        string card = type switch { "BSIM1" => _bsim1Card, "BSIM2" => _bsim2Card, "BSIM4" => _bsim4Card, _ => _bsim3Card };
+        string card = type switch { "BSIM1" => _bsim1Card, "BSIM2" => _bsim2Card, "BSIM4v7" or "BSIM4" => _bsim4Card, _ => _bsim3Card };
         var parameters = card.Split(' ').Select(p => p.Split('=')).ToDictionary(p => p[0], p => p[1]);
         foreach (var item in overrides.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split('=')))
         {
@@ -108,6 +110,7 @@ public class ModelConsistencyTests : Framework
             "BSIM3v1" => new BSIM3v1(name),
             "BSIM3v2" => new BSIM3v2(name),
             "BSIM3" => new BSIM3(name),
+            "BSIM4v7" => new BSIM4v7(name),
             "BSIM4" => new BSIM4(name),
             _ => throw new ArgumentException(type)
         };
@@ -193,6 +196,7 @@ public class ModelConsistencyTests : Framework
             "BSIM3v1" => new IEntity[] { new BSIM3v1Model("m"), new BSIM3v1("M") },
             "BSIM3v2" => new IEntity[] { new BSIM3v2Model("m"), new BSIM3v2("M") },
             "BSIM3" => new IEntity[] { new BSIM3Model("m"), new BSIM3("M") },
+            "BSIM4v7" => new IEntity[] { new BSIM4v7Model("m"), new BSIM4v7("M") },
             _ => new IEntity[] { new BSIM4Model("m"), new BSIM4("M") },
         };
         var given = new List<string>();
@@ -210,13 +214,13 @@ public class ModelConsistencyTests : Framework
         Assert.That(given, Is.Empty);
     }
 
-    [Test]
-    public void When_BSIM4BodyFactorNotSpecified_Expect_DerivedFromDoping()
+    [TestCaseSource(nameof(_bsim4))]
+    public void When_BSIM4BodyFactorNotSpecified_Expect_DerivedFromDoping(string type)
     {
         // k1 and k2 follow from the doping if they are not specified, so the doping has to have an effect
         var bias = new[] { 1.2, 0.8, 0.0, -0.8 };
-        double id1 = Currents(CreateCircuit("BSIM4", bias, "k1= k2= ndep=2e17 vth0= igcmod=0 igbmod=0"))[0];
-        double id2 = Currents(CreateCircuit("BSIM4", bias, "k1= k2= ndep=2e18 vth0= igcmod=0 igbmod=0"))[0];
+        double id1 = Currents(CreateCircuit(type, bias, "k1= k2= ndep=2e17 vth0= igcmod=0 igbmod=0"))[0];
+        double id2 = Currents(CreateCircuit(type, bias, "k1= k2= ndep=2e18 vth0= igcmod=0 igbmod=0"))[0];
         Assert.That(id1, Is.GreaterThan(1.05 * id2));
     }
 
@@ -243,7 +247,7 @@ public class ModelConsistencyTests : Framework
     public void When_DrainAndSourceSwapped_Expect_SwappedAdmittances(string type)
     {
         double v = Supply(type);
-        string model = type == "BSIM4" ? "aigs=0.0115 bigs=0.0028 cigs=0.0021 cjs=0.0005 cjswgs=5e-10" : "";
+        string model = _bsim4.Contains(type) ? "aigs=0.0115 bigs=0.0028 cigs=0.0021 cjs=0.0005 cjswgs=5e-10" : "";
         var forward = Admittances(CreateCircuit(type, new[] { 0.8 * v, 0.9 * v, 0.05 * v, -0.1 * v }, model));
         var reverse = Admittances(CreateCircuit(type, new[] { 0.05 * v, 0.9 * v, 0.8 * v, -0.1 * v }, model));
         var swapped = new Complex[4, 4];
@@ -261,7 +265,7 @@ public class ModelConsistencyTests : Framework
         [ValueSource(nameof(_all))] string type, [Values(-0.4, 0.4)] double drain)
     {
         var currents = Currents(CreateCircuit(type, new[] { drain, 1.0, 0.0, 0.2 }, "js=1e-2 jsd=1e-2 jss=1e-2".Split(' ')
-            .Where(p => type == "BSIM4" ? !p.StartsWith("js=") : p.StartsWith("js=")).Aggregate("rsh=0", (a, b) => a + " " + b)));
+            .Where(p => _bsim4.Contains(type) ? !p.StartsWith("js=") : p.StartsWith("js=")).Aggregate("rsh=0", (a, b) => a + " " + b)));
         Assert.That(currents.Sum(), Is.EqualTo(0.0).Within(1e-6 * currents.Max(Math.Abs)));
     }
 
@@ -301,7 +305,7 @@ public class ModelConsistencyTests : Framework
     {
         double v = Supply(type);
         var bias = new[] { v, v, 0.0, 0.0 };
-        var (name, value) = type switch { "BSIM1" or "BSIM2" => ("tox", 3e-2), "BSIM4" => ("toxe", 2.2e-9), _ => ("tox", 1.3e-8) };
+        var (name, value) = type switch { "BSIM1" or "BSIM2" => ("tox", 3e-2), "BSIM4v7" or "BSIM4" => ("toxe", 2.2e-9), _ => ("tox", 1.3e-8) };
         var ckt = CreateCircuit(type, bias);
         var op = Tighten(new OP("op"));
         Currents(op, ckt);
@@ -311,14 +315,14 @@ public class ModelConsistencyTests : Framework
         AssertClose(Currents(op, ckt, true), Currents(expected), 1e-6);
     }
 
-    [Test]
-    public void When_BSIM4ElectricalOxideNotSpecified_Expect_SameSecondRun()
+    [TestCaseSource(nameof(_bsim4))]
+    public void When_BSIM4ElectricalOxideNotSpecified_Expect_SameSecondRun(string type)
     {
-        var ckt = CreateCircuit("BSIM4", new[] { 1.0, 1.0, 0.0, 0.0 }, "toxe= toxm= toxp=2e-9 dtox=3e-10");
-        AssertClose(Flatten(Admittances(ckt)), Flatten(Admittances(CreateCircuit("BSIM4", new[] { 1.0, 1.0, 0.0, 0.0 },
+        var ckt = CreateCircuit(type, new[] { 1.0, 1.0, 0.0, 0.0 }, "toxe= toxm= toxp=2e-9 dtox=3e-10");
+        AssertClose(Flatten(Admittances(ckt)), Flatten(Admittances(CreateCircuit(type, new[] { 1.0, 1.0, 0.0, 0.0 },
             "toxe= toxm= toxp=2e-9 dtox=3e-10"))), 1e-9);
         var ac = Tighten(new AC("ac", new[] { 1e6 }));
-        ckt = CreateCircuit("BSIM4", new[] { 1.0, 1.0, 0.0, 0.0 }, "toxe= toxm= toxp=2e-9 dtox=3e-10");
+        ckt = CreateCircuit(type, new[] { 1.0, 1.0, 0.0, 0.0 }, "toxe= toxm= toxp=2e-9 dtox=3e-10");
         ckt["Vg"].SetParameter("acmag", 1.0);
         var export = new ComplexCurrentExport(ac, "Vd");
         var results = new List<double>();
@@ -333,6 +337,8 @@ public class ModelConsistencyTests : Framework
     [TestCase("BSIM3", "", "nqsmod=1")]
     [TestCase("BSIM3", "", "acnqsmod=1")]
     [TestCase("BSIM3v2", "", "nqsmod=1")]
+    [TestCase("BSIM4v7", "rgatemod=2 rbodymod=2", "")]
+    [TestCase("BSIM4v7", "rgatemod=1 xgl=2e-7", "")]
     [TestCase("BSIM4", "rgatemod=2 rbodymod=2", "")]
     [TestCase("BSIM4", "rgatemod=1 xgl=2e-7", "")]
     public void When_DevicesShareTheirSize_Expect_SameCurrents(string type, string model, string mosfet)
@@ -357,20 +363,21 @@ public class ModelConsistencyTests : Framework
         }
     }
 
-    [Test]
-    public void When_BSIM4MobilityMultiplierWithStress_Expect_StressEffect()
+    [TestCaseSource(nameof(_bsim4))]
+    public void When_BSIM4MobilityMultiplierWithStress_Expect_StressEffect(string type)
     {
         var bias = new[] { 1.2, 1.2, 0.0, 0.0 };
         const string model = "ku0=-3e-8 saref=1e-6 sbref=1e-6 llodku0=0 wlodku0=0";
-        double expected = Currents(CreateCircuit("BSIM4", bias, model, "sa=2e-7 sb=2e-7"))[0];
-        double unstressed = Currents(CreateCircuit("BSIM4", bias, model, "sa=1e-6 sb=1e-6"))[0];
-        double actual = Currents(CreateCircuit("BSIM4", bias, model, "sa=2e-7 sb=2e-7 mulu0=1"))[0];
+        double expected = Currents(CreateCircuit(type, bias, model, "sa=2e-7 sb=2e-7"))[0];
+        double unstressed = Currents(CreateCircuit(type, bias, model, "sa=1e-6 sb=1e-6"))[0];
+        double actual = Currents(CreateCircuit(type, bias, model, "sa=2e-7 sb=2e-7 mulu0=1"))[0];
         Assert.That(actual, Is.EqualTo(expected).Within(1e-6 * expected));
         Assert.That(Math.Abs(actual - unstressed), Is.GreaterThan(1e-3 * unstressed));
     }
 
     [Test]
-    public void When_BSIM4DiffusionResistanceSelector_Expect_Accepted([Range(0, 8)] int rgeomod)
+    public void When_BSIM4DiffusionResistanceSelector_Expect_Accepted(
+        [ValueSource(nameof(_bsim4))] string type, [Range(0, 8)] int rgeomod)
     {
         // Values other than 0 and 1 used to be replaced by the value of the model
         var warnings = new List<string>();
@@ -378,7 +385,7 @@ public class ModelConsistencyTests : Framework
         SpiceSharpWarning.WarningGenerated += Warn;
         try
         {
-            Currents(CreateCircuit("BSIM4", new[] { 1.2, 1.2, 0.0, 0.0 }, "", "rgeomod=" + rgeomod));
+            Currents(CreateCircuit(type, new[] { 1.2, 1.2, 0.0, 0.0 }, "", "rgeomod=" + rgeomod));
         }
         finally
         {
@@ -425,7 +432,7 @@ public class ModelConsistencyTests : Framework
     {
         // Long channel transistors in saturation have a thermal noise of about 4kT * 2/3 * gm
         double v = Supply(type);
-        var ckt = CreateCircuit(type, new[] { 0.0, 0.6 * v, 0.0, 0.0 }, type == "BSIM4" ? "fnoimod=0 kf=0 rsh=0" : "rsh=0 kf=0", "l=10e-6 w=10e-6");
+        var ckt = CreateCircuit(type, new[] { 0.0, 0.6 * v, 0.0, 0.0 }, _bsim4.Contains(type) ? "fnoimod=0 kf=0 rsh=0" : "rsh=0 kf=0", "l=10e-6 w=10e-6");
         ckt.Remove("Vd");
         ckt.Add(new Resistor("Rd", "vdd", "d", 1e3));
         ckt.Add(new VoltageSource("Vdd", "vdd", "0", v));
@@ -450,7 +457,7 @@ public class ModelConsistencyTests : Framework
     }
 
     [Test]
-    public void When_ModelsShareLogFile_Expect_NoException([Values("BSIM3v1", "BSIM3v2", "BSIM3", "BSIM4")] string type)
+    public void When_ModelsShareLogFile_Expect_NoException([Values("BSIM3v1", "BSIM3v2", "BSIM3", "BSIM4v7", "BSIM4")] string type)
     {
         string path = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"shared_{type}.log");
         Assert.DoesNotThrow(() => System.Threading.Tasks.Parallel.For(0, 24, _ =>
@@ -497,5 +504,267 @@ public class ModelConsistencyTests : Framework
             }
         }
         Assert.That(missing, Is.Empty);
+    }
+
+    [Test]
+    public void When_BSIM4Multipliers_Expect_ScaledAdmittances([Values("", "rgatemod=1", "rgatemod=2", "rgatemod=3", "rbodymod=1",
+        "rdsmod=1", "rgatemod=3 rbodymod=1 rdsmod=1", "igcmod=2 gidlmod=1", "trnqsmod=1")] string model, [Values(1.0, 0.1)] double vd)
+    {
+        // If all conductances scale with a and all capacitances scale with b, then Y(f) = a * Y1(f * b / a)
+        const double a = 1.3, b = 0.7;
+        var bias = new[] { vd, 0.9, 0.4, -0.2 };
+        var actual = CreateCircuit("BSIM4", bias, model, "mult_i=1.3 mult_q=0.7");
+        var reference = CreateCircuit("BSIM4", bias, model);
+        AssertClose(Currents(actual), Currents(reference).Select(i => a * i).ToArray(), 1e-5);
+        var y = Admittances(actual, 1e9);
+        var expected = Admittances(reference, 1e9 * b / a);
+        double max = expected.Cast<Complex>().Max(c => c.Magnitude) * a;
+        for (int i = 0; i < 4; i++)
+        {
+            for (int j = 0; j < 4; j++)
+                Assert.That((y[i, j] - a * expected[i, j]).Magnitude, Is.LessThan(1e-5 * max), $"Element {i}, {j}");
+        }
+    }
+
+    [TestCase("")]
+    [TestCase("rgatemod=2 rbodymod=1")]
+    [TestCase("rgatemod=3 rbodymod=1 rdsmod=1")]
+    public void When_BSIM4Multipliers_Expect_ScaledTransient(string model)
+    {
+        // With resistors that are a times smaller, the same waveforms take b / a times as long
+        double[] Simulate(double a, double b)
+        {
+            double scale = b / a;
+            var ckt = new Circuit(CreateModel("BSIM4", model), CreateMosfet("BSIM4", "M1", "", FormattableString.Invariant($"mult_i={a} mult_q={b}")),
+                new VoltageSource("Vg", "in", "0", new Pulse(0.0, 1.2, 1e-11 * scale, 1e-11 * scale, 1e-11 * scale, 2e-10 * scale, 1e-9 * scale)),
+                new Resistor("Rg", "in", "g", 1e3 / a), new VoltageSource("Vdd", "vdd", "0", 1.2), new Resistor("Rd", "vdd", "d", 5e3 / a),
+                new VoltageSource("Vs", "s", "0", 0), new VoltageSource("Vb", "b", "0", 0));
+            var tran = new Transient("tran", 1e-13 * scale, 4e-10 * scale, 1e-12 * scale);
+            var export = new RealVoltageExport(tran, "d");
+            var times = new List<double>();
+            var values = new List<double>();
+            foreach (int _ in tran.Run(ckt, Transient.ExportTransient))
+            {
+                Assert.That(times.Count, Is.LessThan(20000), "Too many timepoints");
+                times.Add(tran.Time / scale);
+                values.Add(export.Value);
+            }
+            return Enumerable.Range(0, 40).Select(k =>
+            {
+                double t = k * 1e-11;
+                int i = Math.Max(1, times.FindIndex(x => x >= t));
+                return values[i - 1] + (values[i] - values[i - 1]) * (t - times[i - 1]) / (times[i] - times[i - 1]);
+            }).ToArray();
+        }
+        var expected = Simulate(1.0, 1.0);
+        Assert.That(expected.Max() - expected.Min(), Is.GreaterThan(0.8));
+        AssertClose(Simulate(1.3, 0.7), expected, 5e-3);
+    }
+
+    [Test]
+    public void When_BSIM4FlickerNoiseMultiplier_Expect_ScaledNoise()
+    {
+        // The multiplier for the currents also applies to the flicker noise, unless there is a separate one
+        double NoiseCurrent(string mosfet)
+        {
+            var ckt = CreateCircuit("BSIM4", new[] { 1.0, 0.8, 0.0, 0.0 }, "rsh=0 fnoimod=1", mosfet);
+            ckt.Remove("Vd");
+            ckt.Add(new Resistor("Rd", "vdd", "d", 1e-3));
+            ckt.Add(new VoltageSource("Vdd", "vdd", "0", 1.0));
+            var noise = new Noise("noise", "Vg", "d", new[] { 1.0 });
+            var export = new RealPropertyExport(noise, "M1", "noise");
+            double result = 0.0;
+            foreach (int _ in noise.Run(ckt, Noise.ExportNoise))
+                result = export.Value;
+            return result;
+        }
+        double reference = NoiseCurrent("");
+        Assert.That(NoiseCurrent("mult_i=2"), Is.EqualTo(2.0 * reference).Within(1e-3 * reference));
+        Assert.That(NoiseCurrent("mult_fn=3"), Is.EqualTo(3.0 * reference).Within(1e-3 * reference));
+        Assert.That(NoiseCurrent("mult_i=2 mult_fn=1"), Is.EqualTo(reference).Within(1e-3 * reference));
+    }
+
+    [Test]
+    public void When_BSIM4ChargeBodyFactor_Expect_OnlyChargesChange([Values(0, 1, 2)] int capmod)
+    {
+        var bias = new[] { 1.0, 1.0, 0.0, -0.8 };
+        string model = "keta=-0.05 capmod=" + capmod;
+        var reference = CreateCircuit("BSIM4", bias, model);
+        var same = CreateCircuit("BSIM4", bias, model + " ketac=-0.05");
+        var other = CreateCircuit("BSIM4", bias, model + " ketac=0.3");
+        AssertClose(Currents(other), Currents(reference), 1e-9);
+        var expected = Flatten(Admittances(reference));
+        AssertClose(Flatten(Admittances(same)), expected, 1e-9);
+        var actual = Flatten(Admittances(other));
+        Assert.That(actual.Zip(expected, (x, y) => Math.Abs(x - y)).Max(), Is.GreaterThan(1e-3 * expected.Max(Math.Abs)));
+    }
+
+    [Test]
+    public void When_BSIM4ChargeBodyFactorNotSpecified_Expect_FollowsDcParameter()
+    {
+        var bias = new[] { 1.0, 1.0, 0.0, -0.8 };
+        var ckt = CreateCircuit("BSIM4", bias);
+        Admittances(ckt);
+        ckt["mod"].SetParameter("keta", 0.2);
+        AssertClose(Flatten(Admittances(ckt)), Flatten(Admittances(CreateCircuit("BSIM4", bias, "keta=0.2 ketac=0.2"))), 1e-9);
+    }
+
+    [Test]
+    public void When_BSIM4GidlClamp_Expect_LimitedBodyEffect()
+    {
+        // The factor exp(kgidl / (Vbd - fgidl)) explodes if Vbd - fgidl becomes positive
+        const string model = "igcmod=0 igbmod=0 gidlmod=1 agidl=1e-6 bgidl=1e9 rgidl=1 egidl=0.1 cgidl=0.5 kgidl=0.2 fgidl=";
+        var bias = new[] { 1.0, -1.0, 0.0, 0.0 };
+        double Gidl(string parameters) => Currents(CreateCircuit("BSIM4", bias, model + parameters))[0];
+        double free = Gidl("0 kgidl=0");
+        Assert.That(Gidl("0"), Is.EqualTo(free * Math.Exp(-0.2)).Within(1e-3 * free));
+        Assert.That(Gidl("-0.9 gidlclamp=-0.4"), Is.EqualTo(free * Math.Exp(-0.5)).Within(1e-3 * free));
+        Assert.That(Gidl("-1.1"), Is.LessThan(1e-3 * free));
+    }
+
+    [Test]
+    public void When_BSIM4NoiseLimit_Expect_LessNoise()
+    {
+        double NoiseAt(string limit)
+        {
+            var ckt = CreateCircuit("BSIM4", new[] { 1.0, 0.8, 0.0, 0.0 }, "tnoimod=1 fnoimod=0 kf=0 " + limit);
+            ckt.Remove("Vd");
+            ckt.Add(new Resistor("Rd", "vdd", "d", 1.0));
+            ckt.Add(new VoltageSource("Vdd", "vdd", "0", 1.0));
+            var noise = new Noise("noise", "Vg", "d", new[] { 1e6 });
+            var export = new RealPropertyExport(noise, "M1", "noise");
+            double result = 0.0;
+            foreach (int _ in noise.Run(ckt, Noise.ExportNoise))
+                result = export.Value;
+            return result;
+        }
+        double reference = NoiseAt("");
+        Assert.That(NoiseAt("idovvds=1e-9"), Is.EqualTo(reference).Within(1e-9 * reference));
+        Assert.That(NoiseAt("idovvds=1"), Is.LessThan(0.1 * reference));
+    }
+
+    [TestCase("BSIM4v7", "4.7.0")]
+    [TestCase("BSIM4", "4.8.3")]
+    public void When_BSIM4VersionNotSpecified_Expect_Default(string type, string expected)
+    {
+        var ckt = CreateCircuit(type, new[] { 1.0, 1.0, 0.0, 0.0 });
+        var warnings = Warnings(() => Currents(ckt));
+        string actual = type == "BSIM4" ? ((BSIM4Model)ckt["mod"]).Parameters.Version : ((BSIM4v7Model)ckt["mod"]).Parameters.Version;
+        Assert.That(actual, Is.EqualTo(expected));
+        Assert.That(warnings.Where(w => w.Contains("version")), Is.Empty);
+    }
+
+    [Test]
+    public void When_BSIM4WithoutTunneling_Expect_SameAsBSIM4v7([Values(0, 1, 2, 3)] int mobmod, [Values(0, 1, 2)] int capmod)
+    {
+        var bias = new[] { 1.0, 0.9, 0.0, -0.2 };
+        string model = $"igcmod=0 igbmod=0 mobmod={mobmod} capmod={capmod}";
+        AssertClose(Flatten(Admittances(CreateCircuit("BSIM4", bias, model))),
+            Flatten(Admittances(CreateCircuit("BSIM4v7", bias, model))), 1e-9);
+    }
+
+    [Test]
+    public void When_BSIM4ChannelTunneling_Expect_AppliedGateVoltage([Values(1, 2)] int igcmod)
+    {
+        // The current is proportional to Vgs since BSIM4.8.3, and to Vgs minus the voltage over the depleted gate before
+        var bias = new[] { 0.6, 1.2, 0.0, 0.0 };
+        string model = $"igcmod={igcmod} igbmod=0 dlcig=0 dlcigd=0 ngate=";
+        double Gate(string type, string ngate) => Currents(CreateCircuit(type, bias, model + ngate))[1];
+        double undepleted = Gate("BSIM4v7", "0");
+        Assert.That(Gate("BSIM4", "0"), Is.EqualTo(undepleted).Within(1e-6 * Math.Abs(undepleted)));
+        Assert.That(Gate("BSIM4", "5e19") / Gate("BSIM4v7", "5e19"), Is.InRange(1.02, 1.5));
+    }
+
+    [Test]
+    public void When_BSIM4GateToBodyTunneling_Expect_DerivativesOfCurrent(
+        [ValueSource(nameof(_bsim4))] string type, [Values(-0.8, 1.0)] double gate, [Values(0, 1, 3)] int pin)
+    {
+        const string model = "igcmod=0 igbmod=1 aigbacc=1e-2 aigbinv=0.8e-2 rsh=0";
+        const double h = 1e-4;
+        double[] Bias(double delta)
+        {
+            var bias = new[] { 1.0, gate, 0.0, -0.3 };
+            bias[pin] += delta;
+            return bias;
+        }
+        var admittances = Admittances(CreateCircuit(type, Bias(0.0), model));
+        double expected = (Currents(CreateCircuit(type, Bias(h), model))[1] - Currents(CreateCircuit(type, Bias(-h), model))[1]) / (2 * h);
+        Assert.That(admittances[1, pin].Real, Is.EqualTo(expected).Within(1e-5 * admittances[1, 1].Magnitude * 1e-3 + 1e-4 * Math.Abs(expected)));
+    }
+
+    [TestCase("BSIM4v7", "0")]
+    [TestCase("BSIM4", "1")]
+    public void When_BSIM4GidlOffsetNotSpecified_Expect_VersionDefault(string type, string expected)
+    {
+        var bias = new[] { 1.0, -1.0, 0.0, -0.5 };
+        const string model = "igcmod=0 igbmod=0 gidlmod=1 agidl=1e-6 bgidl=1e9 rgidl=1 egidl=0.1 cgidl=0.5 kgidl=0.2";
+        double actual = Currents(CreateCircuit(type, bias, model))[0];
+        Assert.That(actual, Is.EqualTo(Currents(CreateCircuit(type, bias, model + " fgidl=" + expected))[0]).Within(1e-9 * actual));
+        Assert.That(actual, Is.Not.EqualTo(Currents(CreateCircuit(type, bias, model + " fgidl=0.5"))[0]).Within(1e-3 * actual));
+    }
+
+    [Test]
+    public void When_BSIM4v7NewerMobilityModel_Expect_DefaultMobilityModel([Values(4, 5, 6)] int mobmod)
+    {
+        var bias = new[] { 1.0, 1.0, 0.0, 0.0 };
+        double reference = Currents(CreateCircuit("BSIM4v7", bias))[0], actual = 0.0;
+        var warnings = Warnings(() => actual = Currents(CreateCircuit("BSIM4v7", bias, "mobmod=" + mobmod))[0]);
+        Assert.That(actual, Is.EqualTo(reference).Within(1e-9 * reference));
+        Assert.That(warnings.Any(w => w.Contains("mobMod")), Is.True);
+        warnings = Warnings(() => actual = Currents(CreateCircuit("BSIM4", bias, "mobmod=" + mobmod))[0]);
+        Assert.That(actual, Is.Not.EqualTo(reference).Within(1e-3 * reference));
+        Assert.That(warnings.Any(w => w.Contains("mobMod")), Is.False);
+    }
+
+    [TestCase("ngate")]
+    [TestCase("nsd")]
+    public void When_BSIM4DopingPerCubicMeter_Expect_Converted(string name)
+    {
+        // BSIM4.8.3 lowered the limit above which the doping is assumed to be specified per cubic meter
+        double Doping(string type, double value)
+        {
+            var model = CreateModel(type);
+            model.SetParameter(name, value);
+            return model.GetProperty<GivenParameter<double>>(name);
+        }
+        Assert.That(Doping("BSIM4", 5e23), Is.EqualTo(5e17).Within(1e8));
+        Assert.That(Doping("BSIM4", 5e22), Is.EqualTo(5e22));
+        Assert.That(Doping("BSIM4v7", 5e23), Is.EqualTo(5e23));
+        Assert.That(Doping("BSIM4v7", 5e24), Is.EqualTo(5e18).Within(1e9));
+    }
+
+    [Test]
+    public void When_BSIM4FringeCapacitanceWithNewMaterials_Expect_EquivalentOxide()
+    {
+        // The default uses the equivalent oxide since BSIM4.8.3
+        const double eps0 = 8.85418e-12, epsrox = 5.0;
+        var bias = new[] { 0.0, 0.0, 0.0, 0.0 };
+        const string model = "igcmod=0 igbmod=0 mtrlmod=1 mtrlcompatmod=1 eot=1.5e-9 toxe=3e-9 epsrox=5 cf=";
+        double Fringe(double eps, double tox) => 2.0 * eps * eps0 / Math.PI * Math.Log(1.0 + 0.4e-6 / tox);
+        foreach (var (type, value) in new[] { ("BSIM4", Fringe(3.9, 1.5e-9)), ("BSIM4v7", Fringe(epsrox, 3e-9)) })
+        {
+            AssertClose(Flatten(Admittances(CreateCircuit(type, bias, model))),
+                Flatten(Admittances(CreateCircuit(type, bias, model + value.ToString("R", System.Globalization.CultureInfo.InvariantCulture)))), 1e-5);
+        }
+    }
+
+    [Test]
+    public void When_BSIM4OxideTemperatureNotPositive_Expect_Exception()
+        => Assert.Throws(Is.InstanceOf<Exception>(), () => Currents(CreateCircuit("BSIM4", new[] { 1.0, 1.0, 0.0, 0.0 }, "tempeot=0")));
+
+    private static List<string> Warnings(Action action)
+    {
+        var warnings = new List<string>();
+        void Warn(object sender, WarningEventArgs args) { lock (warnings) warnings.Add(args.Message); }
+        SpiceSharpWarning.WarningGenerated += Warn;
+        try
+        {
+            action();
+        }
+        finally
+        {
+            SpiceSharpWarning.WarningGenerated -= Warn;
+        }
+        return warnings;
     }
 }

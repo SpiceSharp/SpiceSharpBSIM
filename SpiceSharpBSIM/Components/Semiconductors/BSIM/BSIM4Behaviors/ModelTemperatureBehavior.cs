@@ -1,5 +1,5 @@
 ﻿/* ******************************************************************************
-   *  BSIM4 4.8.1 released by Chetan Kumar Dabhi 2/15/2017                      *
+   *  BSIM4 4.8.3, updated from 4.8.1 released by Chetan Kumar Dabhi 2/15/2017  *
    *  BSIM4 Model Equations                                                     *
    ******************************************************************************
 
@@ -94,6 +94,11 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
         public double DMDGeff { get; private set; }
         public double Coxe { get; private set; }
         public double Coxp { get; private set; }
+
+        /// <summary>
+        /// Gets whether the version of the model is one that this implementation supports.
+        /// </summary>
+        public bool IsSupportedVersion => Parameters.Version.Value is "4.8" or "4.8.0" or "4.80" or "4.8.1" or "4.81" or "4.8.2" or "4.82" or "4.8.3" or "4.83";
         public double Vcrit { get; private set; }
         public double Factor1 { get; private set; }
         public double Vtm0 { get; private set; }
@@ -276,7 +281,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                 SpiceSharpWarning.Warning(this, "Warning: tempMod has been set to its default value: 0.");
             }
             if (!Parameters.Version.Given)
-                Parameters.Version = new GivenParameter<string>("4.8.1", false);
+                Parameters.Version = new GivenParameter<string>("4.8.3", false);
             if (!Parameters.Vddeot.Given)
                 Parameters.Vddeot = new GivenParameter<double>((Parameters.Type > 0) ? 1.5 : -1.5, false);
             if (!Parameters.Toxp.Given)
@@ -291,7 +296,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                 Parameters.Eu = new GivenParameter<double>((Parameters.Type > 0) ? 1.67 : 1.0, false);
             if (!Parameters.Ucs.Given)
                 Parameters.Ucs = new GivenParameter<double>((Parameters.Type > 0) ? 1.67 : 1.0, false);
-            if (Parameters.Version.Value != "4.8.1" && Parameters.Version.Value != "4.81")
+            if (Parameters.Version.Value is "4.8.0" or "4.80" or "4.8")
             {
                 if (!Parameters.Ua.Given)
                     Parameters.Ua = new GivenParameter<double>(((Parameters.MobMod == 2)) ? 1.0e-15 : 1.0e-9, false);
@@ -311,6 +316,14 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             }
             if (!Parameters.U0.Given)
                 Parameters.U0 = new GivenParameter<double>((Parameters.Type > 0) ? 0.067 : 0.025, false);
+            if (!Parameters.Ketac.Given)
+                Parameters.Ketac = new GivenParameter<double>(Parameters.Keta, false);
+            if (!Parameters.Lketac.Given)
+                Parameters.Lketac = new GivenParameter<double>(Parameters.Lketa, false);
+            if (!Parameters.Wketac.Given)
+                Parameters.Wketac = new GivenParameter<double>(Parameters.Wketa, false);
+            if (!Parameters.Pketac.Given)
+                Parameters.Pketac = new GivenParameter<double>(Parameters.Pketa, false);
             if (!Parameters.Agisl.Given)
                 Parameters.Agisl = new GivenParameter<double>(Parameters.Agidl, false);
             if (!Parameters.Bgisl.Given)
@@ -549,9 +562,6 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             }
             if (!Parameters.Dwj.Given)
                 Parameters.Dwj = new GivenParameter<double>(Parameters.Dwc, false);
-            if (!Parameters.Cf.Given)
-                Parameters.Cf = new GivenParameter<double>(2.0 * Parameters.Epsrox * EPS0 / Math.PI
-                               * Math.Log(1.0 + 0.4e-6 / Parameters.Toxe), false);
             if (!Parameters.DunitAreaJctCap.Given)
                 Parameters.DunitAreaJctCap = new GivenParameter<double>(Parameters.SunitAreaJctCap, false);
             if (!Parameters.DunitLengthSidewallJctCap.Given)
@@ -761,6 +771,10 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                 epssub = EPSSI;
             }
 
+
+            if (!Parameters.Cf.Given)
+                Parameters.Cf = new GivenParameter<double>(2.0 * epsrox * EPS0 / Math.PI
+                               * Math.Log(1.0 + 0.4e-6 / toxe), false);
 
             this.Coxe = epsrox * EPS0 / toxe;
             if (Parameters.MtrlMod == 0 || Parameters.MtrlCompatMod != 0)

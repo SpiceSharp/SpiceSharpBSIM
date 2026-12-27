@@ -23,6 +23,27 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
         [Finite]
         private GivenParameter<double> _m = new GivenParameter<double>(1.0, false);
 
+        /// <summary>
+        /// Gets or sets the multiplier for the currents.
+        /// </summary>
+        [ParameterName("mult_i"), ParameterInfo("Multiplier for the currents")]
+        [Finite]
+        private GivenParameter<double> _multI = new GivenParameter<double>(1.0, false);
+
+        /// <summary>
+        /// Gets or sets the multiplier for the charges.
+        /// </summary>
+        [ParameterName("mult_q"), ParameterInfo("Multiplier for the charges")]
+        [Finite]
+        private GivenParameter<double> _multQ = new GivenParameter<double>(1.0, false);
+
+        /// <summary>
+        /// Gets or sets the multiplier for the flicker noise. The multiplier for the currents is used if it is not specified.
+        /// </summary>
+        [ParameterName("mult_fn"), ParameterInfo("Multiplier for the flicker noise")]
+        [Finite]
+        private GivenParameter<double> _multFn = new GivenParameter<double>(1.0, false);
+
         [ParameterName("nf"), ParameterInfo("Number of fingers")]
         [Finite]
         private GivenParameter<double> _nf = new GivenParameter<double>(1.0, false);

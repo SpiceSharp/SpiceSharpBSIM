@@ -18,6 +18,7 @@
         public double BSIM4a1;
         public double BSIM4a2;
         public double BSIM4keta;
+        public double BSIM4ketac;
         public double BSIM4nsub;
         public double BSIM4ndep;
         public double BSIM4nsd;

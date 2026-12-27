@@ -1,5 +1,5 @@
 ﻿/* ******************************************************************************
-   *  BSIM4 4.8.1 released by Chetan Kumar Dabhi 2/15/2017                      *
+   *  BSIM4 4.8.3, updated from 4.8.1 released by Chetan Kumar Dabhi 2/15/2017  *
    *  BSIM4 Model Equations                                                     *
    ******************************************************************************
 
@@ -397,6 +397,10 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                                   + ModelParameters.Lketa * Inv_L
                                   + ModelParameters.Wketa * Inv_W
                                   + ModelParameters.Pketa * Inv_LW;
+                Param.BSIM4ketac = ModelParameters.Ketac
+                                  + ModelParameters.Lketac * Inv_L
+                                  + ModelParameters.Wketac * Inv_W
+                                  + ModelParameters.Pketac * Inv_LW;
                 Param.BSIM4nsub = ModelParameters.Nsub
                                   + ModelParameters.Lnsub * Inv_L
                                   + ModelParameters.Wnsub * Inv_W
@@ -1173,30 +1177,20 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                 Param.BSIM4Aechvb = (ModelParameters.Type > 0) ? 4.97232e-7 : 3.42537e-7;
                 Param.BSIM4Bechvb = (ModelParameters.Type > 0) ? 7.45669e11 : 1.16645e12;
 
-                if (ModelParameters.Version.Value != "4.8.1" && ModelParameters.Version.Value != "4.81")
+                if (ModelParameters.Dlcig < 0.0)
                 {
-                    Param.BSIM4AechvbEdgeS = Param.BSIM4Aechvb * Param.BSIM4weff
-                                            * ModelParameters.Dlcig * Param.BSIM4ToxRatioEdge;
-                    Param.BSIM4AechvbEdgeD = Param.BSIM4Aechvb * Param.BSIM4weff
-                                            * ModelParameters.Dlcigd * Param.BSIM4ToxRatioEdge;
+                    SpiceSharpWarning.Warning(this, "Warning: dlcig = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Dlcig));
+                    ModelParameters.Dlcig = new GivenParameter<double>(0.0, ModelParameters.Dlcig.Given);
                 }
-                else
+                Param.BSIM4AechvbEdgeS = Param.BSIM4Aechvb * Param.BSIM4weff
+                    * ModelParameters.Dlcig * Param.BSIM4ToxRatioEdge;
+                if (ModelParameters.Dlcigd < 0.0)
                 {
-                    if (ModelParameters.Dlcig < 0.0)
-                    {
-                        SpiceSharpWarning.Warning(this, "Warning: dlcig = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Dlcig));
-                        ModelParameters.Dlcig = new GivenParameter<double>(0.0, ModelParameters.Dlcig.Given);
-                    }
-                    Param.BSIM4AechvbEdgeS = Param.BSIM4Aechvb * Param.BSIM4weff
-                        * ModelParameters.Dlcig * Param.BSIM4ToxRatioEdge;
-                    if (ModelParameters.Dlcigd < 0.0)
-                    {
-                        SpiceSharpWarning.Warning(this, "Warning: dlcigd = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Dlcigd));
-                        ModelParameters.Dlcigd = new GivenParameter<double>(0.0, ModelParameters.Dlcigd.Given);
-                    }
-                    Param.BSIM4AechvbEdgeD = Param.BSIM4Aechvb * Param.BSIM4weff
-                        * ModelParameters.Dlcigd * Param.BSIM4ToxRatioEdge;
+                    SpiceSharpWarning.Warning(this, "Warning: dlcigd = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Dlcigd));
+                    ModelParameters.Dlcigd = new GivenParameter<double>(0.0, ModelParameters.Dlcigd.Given);
                 }
+                Param.BSIM4AechvbEdgeD = Param.BSIM4Aechvb * Param.BSIM4weff
+                    * ModelParameters.Dlcigd * Param.BSIM4ToxRatioEdge;
 
                 Param.BSIM4BechvbEdge = -Param.BSIM4Bechvb
                                         * toxe * Param.BSIM4poxedge;
@@ -2249,7 +2243,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
 
             if (BSIM4checkModel())
             {
-                throw new SpiceSharpException("Detected errors during BSIM4.8.1 parameter checking for model {0} of device instance {1}".FormatString(ModelTemperature.Name, Name));
+                throw new SpiceSharpException("Detected errors during BSIM4.8.3 parameter checking for model {0} of device instance {1}".FormatString(ModelTemperature.Name, Name));
             }
 
             /* End of temperature */
@@ -2279,12 +2273,12 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             List<string> words = new List<string>();
             int Fatal_Flag = 0;
 
-            if (ModelParameters.Version != "4.8.1" && ModelParameters.Version != "4.81" && ModelParameters.Version != "4.8")
+            if (!ModelTemperature.IsSupportedVersion)
             {
                 SpiceSharpWarning.Warning(this, "Warning: This model supports BSIM4 version 4.8");
-                SpiceSharpWarning.Warning(this, "You specified a wrong version number. Working now with BSIM4.8.1");
+                SpiceSharpWarning.Warning(this, "You specified a wrong version number. Working now with BSIM4.8.3");
                 words.Add("Warning: This model supports BSIM4 version 4.8");
-                words.Add("You specified a wrong version number. Working now with BSIM4.8.1.");
+                words.Add("You specified a wrong version number. Working now with BSIM4.8.3.");
             }
 
             if ((Parameters.RgateMod.Value == 2) || (Parameters.RgateMod.Value == 3))
@@ -2301,9 +2295,15 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                 Fatal_Flag = 1;
             }
 
-            if (ModelParameters.Toxp <= 0.0)
+            if (this._toxp <= 0.0)
             {
-                words.Add("Fatal: Toxp = {0:g} is not positive.".FormatString(ModelParameters.Toxp));
+                words.Add("Fatal: Toxp = {0:g} is not positive.".FormatString(this._toxp));
+                Fatal_Flag = 1;
+            }
+
+            if (ModelParameters.Tempeot <= 0.0)
+            {
+                words.Add("Fatal: Tempeot = {0:g} is not positive.".FormatString(ModelParameters.Tempeot));
                 Fatal_Flag = 1;
             }
 
@@ -2625,9 +2625,9 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                 {
                     words.Add("Warning: Toxe = {0:g} is less than 1A. Recommended Toxe >= 5A".FormatString(ModelParameters.Toxe));
                 }
-                if (ModelParameters.Toxp < 1.0e-10)
+                if (this._toxp < 1.0e-10)
                 {
-                    words.Add("Warning: Toxp = {0:g} is less than 1A. Recommended Toxp >= 5A".FormatString(ModelParameters.Toxp));
+                    words.Add("Warning: Toxp = {0:g} is less than 1A. Recommended Toxp >= 5A".FormatString(this._toxp));
                 }
                 if (ModelParameters.Toxm < 1.0e-10)
                 {
@@ -2910,73 +2910,27 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                 words.Add("Warning: TNOIMOD=1 is not supported and may be removed from future version.");
             }
 
-            if (ModelParameters.Version != "4.8.1" && ModelParameters.Version != "4.81")
+            if (ModelParameters.TnoiMod.Value == 1)
             {
-                /* v4.7 */
-                if (ModelParameters.TnoiMod.Value == 1 || ModelParameters.TnoiMod.Value == 2)
+                if (ModelParameters.Tnoia < 0.0)
                 {
-                    if (ModelParameters.Tnoia < 0.0)
-                    {
-                        words.Add("Warning: tnoia = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Tnoia));
-                        ModelParameters.Tnoia = new GivenParameter<double>(0.0, ModelParameters.Tnoia.Given);
-                    }
-                    if (ModelParameters.Tnoib < 0.0)
-                    {
-                        words.Add("Warning: tnoib = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Tnoib));
-                        ModelParameters.Tnoib = new GivenParameter<double>(0.0, ModelParameters.Tnoib.Given);
-                    }
-
-                    if (ModelParameters.Rnoia < 0.0)
-                    {
-                        words.Add("Warning: rnoia = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Rnoia));
-                        ModelParameters.Rnoia = new GivenParameter<double>(0.0, ModelParameters.Rnoia.Given);
-                    }
-                    if (ModelParameters.Rnoib < 0.0)
-                    {
-                        words.Add("Warning: rnoib = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Rnoib));
-                        ModelParameters.Rnoib = new GivenParameter<double>(0.0, ModelParameters.Rnoib.Given);
-                    }
+                    words.Add("Warning: tnoia = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Tnoia));
+                    ModelParameters.Tnoia = new GivenParameter<double>(0.0, ModelParameters.Tnoia.Given);
                 }
-
-                /* v4.7 */
-                if (ModelParameters.TnoiMod.Value == 2)
+                if (ModelParameters.Tnoib < 0.0)
                 {
-                    if (ModelParameters.Tnoic < 0.0)
-                    {
-                        words.Add("Warning: tnoic = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Tnoic));
-                        ModelParameters.Tnoic = new GivenParameter<double>(0.0, ModelParameters.Tnoic.Given);
-                    }
-                    if (ModelParameters.Rnoic < 0.0)
-                    {
-                        words.Add("Warning: rnoic = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Rnoic));
-                        ModelParameters.Rnoic = new GivenParameter<double>(0.0, ModelParameters.Rnoic.Given);
-                    }
+                    words.Add("Warning: tnoib = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Tnoib));
+                    ModelParameters.Tnoib = new GivenParameter<double>(0.0, ModelParameters.Tnoib.Given);
                 }
-            }
-            else
-            {
-                if (ModelParameters.TnoiMod.Value == 1)
+                if (ModelParameters.Rnoia < 0.0)
                 {
-                    if (ModelParameters.Tnoia < 0.0)
-                    {
-                        words.Add("Warning: tnoia = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Tnoia));
-                        ModelParameters.Tnoia = new GivenParameter<double>(0.0, ModelParameters.Tnoia.Given);
-                    }
-                    if (ModelParameters.Tnoib < 0.0)
-                    {
-                        words.Add("Warning: tnoib = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Tnoib));
-                        ModelParameters.Tnoib = new GivenParameter<double>(0.0, ModelParameters.Tnoib.Given);
-                    }
-                    if (ModelParameters.Rnoia < 0.0)
-                    {
-                        words.Add("Warning: rnoia = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Rnoia));
-                        ModelParameters.Rnoia = new GivenParameter<double>(0.0, ModelParameters.Rnoia.Given);
-                    }
-                    if (ModelParameters.Rnoib < 0.0)
-                    {
-                        words.Add("Warning: rnoib = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Rnoib));
-                        ModelParameters.Rnoib = new GivenParameter<double>(0.0, ModelParameters.Rnoib.Given);
-                    }
+                    words.Add("Warning: rnoia = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Rnoia));
+                    ModelParameters.Rnoia = new GivenParameter<double>(0.0, ModelParameters.Rnoia.Given);
+                }
+                if (ModelParameters.Rnoib < 0.0)
+                {
+                    words.Add("Warning: rnoib = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Rnoib));
+                    ModelParameters.Rnoib = new GivenParameter<double>(0.0, ModelParameters.Rnoib.Given);
                 }
             }
 

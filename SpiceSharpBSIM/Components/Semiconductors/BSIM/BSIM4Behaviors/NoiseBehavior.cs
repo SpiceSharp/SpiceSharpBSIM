@@ -1,5 +1,5 @@
 ﻿/* ******************************************************************************
-   *  BSIM4 4.8.1 released by Chetan Kumar Dabhi 2/15/2017                      *
+   *  BSIM4 4.8.3, updated from 4.8.1 released by Chetan Kumar Dabhi 2/15/2017  *
    *  BSIM4 Model Equations                                                     *
    ******************************************************************************
 
@@ -232,7 +232,8 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             double eta, Leff, Lvsat, gamma, delta, epsilon, GammaGd0 = 0.0;
             double npart_c, sigrat = 0.0, C0, omega, ctnoi = 0.0;
 
-            double m = Parameters.M;
+            double m = Parameters.M * Parameters.MultI;
+            double mfn = Parameters.M * (Parameters.MultFn.Given ? Parameters.MultFn : Parameters.MultI);
 
             if (ModelParameters.TnoiMod == 0)
             {
@@ -378,99 +379,54 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
 
                 T8 = this._vgsteff / this._esatL;
                 T8 *= T8;
-                if (ModelParameters.Version.Value != "4.8.1" && ModelParameters.Version.Value != "4.81")
-                {
-                    npart_c = ModelParameters.Rnoic * (1.0 + T8
-                            * ModelParameters.Tnoic * Leff);
-                    ctnoi = epsilon / Math.Sqrt(gamma * delta)
-                        * (2.5316 * npart_c);
-
-                    npart_beta = ModelParameters.Rnoia * (1.0 + T8
-                        * ModelParameters.Tnoia * Leff);
-                    npart_theta = ModelParameters.Rnoib * (1.0 + T8
-                        * ModelParameters.Tnoib * Leff);
-                    gamma = gamma * (3.0 * npart_beta * npart_beta);
-                    delta = delta * (3.75 * npart_theta * npart_theta);
-
-                    GammaGd0 = gamma * this._noiGd0;
-                    C0 = this._coxeff * Param.BSIM4weffCV * Parameters.Nf * Param.BSIM4leffCV;
-                    T0 = C0 / this._noiGd0;
-                    sigrat = T0 * Math.Sqrt(delta / gamma);
-                }
+                npart_c = ModelParameters.Rnoic * (1.0 + T8
+                       * ModelParameters.Tnoic * Leff);
+                /* Limits added for rnoia, rnoib, rnoic, tnoia, tnoib and tnoic in BSIM4.8.1 */
+                T9 = gamma * delta;
+                if (T9 > 0)
+                    ctnoi = epsilon / Math.Sqrt(gamma * delta) * (2.5316 * npart_c);
                 else
-                {
-                    npart_c = ModelParameters.Rnoic * (1.0 + T8
-                           * ModelParameters.Tnoic * Leff);
-                    /* Limits added for rnoia, rnoib, rnoic, tnoia, tnoib and tnoic in BSIM4.8.1 */
-                    T9 = gamma * delta;
-                    if (T9 > 0)
-                        ctnoi = epsilon / Math.Sqrt(gamma * delta) * (2.5316 * npart_c);
-                    else
-                        ctnoi = 1.0;
-                    if (ctnoi > 1)
-                        ctnoi = 1;
-                    if (ctnoi < 0)
-                        ctnoi = 0;
+                    ctnoi = 1.0;
+                if (ctnoi > 1)
+                    ctnoi = 1;
+                if (ctnoi < 0)
+                    ctnoi = 0;
 
-                    npart_beta = ModelParameters.Rnoia * (1.0 + T8
-                        * ModelParameters.Tnoia * Leff);
-                    npart_theta = ModelParameters.Rnoib * (1.0 + T8
-                        * ModelParameters.Tnoib * Leff);
-                    gamma = gamma * (3.0 * npart_beta * npart_beta);
-                    delta = delta * (3.75 * npart_theta * npart_theta);
+                npart_beta = ModelParameters.Rnoia * (1.0 + T8
+                    * ModelParameters.Tnoia * Leff);
+                npart_theta = ModelParameters.Rnoib * (1.0 + T8
+                    * ModelParameters.Tnoib * Leff);
+                gamma = gamma * (3.0 * npart_beta * npart_beta);
+                delta = delta * (3.75 * npart_theta * npart_theta);
 
-                    GammaGd0 = gamma * this._noiGd0;
-                    C0 = this._coxeff * Param.BSIM4weffCV * Parameters.Nf * Param.BSIM4leffCV;
-                    T0 = C0 / this._noiGd0;
+                GammaGd0 = gamma * this._noiGd0;
+                C0 = this._coxeff * Param.BSIM4weffCV * Parameters.Nf * Param.BSIM4leffCV;
+                T0 = C0 / this._noiGd0;
 
-                    if (gamma > 0 && delta > 0)
-                        sigrat = T0 * Math.Sqrt(delta / gamma);
-                    else
-                        sigrat = 0.0;
-                }
+                if (gamma > 0 && delta > 0)
+                    sigrat = T0 * Math.Sqrt(delta / gamma);
+                else
+                    sigrat = 0.0;
             }
 
             switch (ModelParameters.TnoiMod)
             {
                 case 0:
-                    if (ModelParameters.Version.Value != "4.8.1" && ModelParameters.Version.Value != "4.81")
-                    {
-                        T0 = this._ueff * Math.Abs(this._qinv);
-                        T1 = T0 * tmp + Param.BSIM4leff
-                           * Param.BSIM4leff;
-                        _id.Compute((T0 / T1) * ModelParameters.Ntnoi * m, _temperature.Temperature);
-                    }
-                    else
-                    {
-                        T0 = this._ueff * Math.Abs(this._qinv);
-                        T1 = T0 * tmp + Param.BSIM4leff
-                                * Param.BSIM4leff;
-                        _id.Compute((T0 / T1) * ModelParameters.Ntnoi * m, _temperature.Temperature);
-                        _corl?.Compute(0.0, 0.0, 0.0, _temperature.Temperature);
-                    }
+                    T0 = this._ueff * Math.Abs(this._qinv);
+                    T1 = T0 * tmp + Param.BSIM4leff
+                            * Param.BSIM4leff;
+                    _id.Compute((T0 / T1) * ModelParameters.Ntnoi * m, _temperature.Temperature);
+                    _corl?.Compute(0.0, 0.0, 0.0, _temperature.Temperature);
                     break;
                 case 1:
-                    if (ModelParameters.Version.Value != "4.8.1" && ModelParameters.Version.Value != "4.81")
-                    {
-                        T0 = this._gm + this._gmbs + this._gds;
-                        T0 *= T0;
-                        igsquare = npart_theta * npart_theta * T0 / this._idovVds;
-                        T1 = npart_beta * (this._gm
-                           + this._gmbs) + this._gds;
-                        T2 = T1 * T1 / this._idovVds;
-                        _id.Compute((T2 - igsquare) * m, _temperature.Temperature);
-                    }
-                    else
-                    {
-                        T0 = this._gm + this._gmbs + this._gds;
-                        T0 *= T0;
-                        igsquare = npart_theta * npart_theta * T0 / this._idovVds;
-                        T1 = npart_beta * (this._gm
-                        + this._gmbs) + this._gds;
-                        T2 = T1 * T1 / this._idovVds;
-                        _id.Compute((T2 - igsquare) * m, _temperature.Temperature);
-                        _corl?.Compute(0.0, 0.0, 0.0, _temperature.Temperature);
-                    }
+                    T0 = this._gm + this._gmbs + this._gds;
+                    T0 *= T0;
+                    igsquare = npart_theta * npart_theta * T0 / this._idovVds;
+                    T1 = npart_beta * (this._gm
+                    + this._gmbs) + this._gds;
+                    T2 = T1 * T1 / this._idovVds;
+                    _id.Compute((T2 - igsquare) * m, _temperature.Temperature);
+                    _corl?.Compute(0.0, 0.0, 0.0, _temperature.Temperature);
                     break;
                 case 2:
                     T2 = GammaGd0;
@@ -493,7 +449,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             switch (ModelParameters.FnoiMod)
             {
                 case 0:
-                    _fl.Compute(m * ModelParameters.Kf
+                    _fl.Compute(mfn * ModelParameters.Kf
                           * Math.Exp(ModelParameters.Af
                           * Math.Log(Math.Max(Math.Abs(this._cd),
                           1e-38)))
@@ -517,7 +473,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                         * this._cd;
                     T1 = Swi + Ssi;
                     if (T1 > 0.0)
-                        _fl.Compute(m * (Ssi * Swi) / T1);
+                        _fl.Compute(mfn * (Ssi * Swi) / T1);
                     else
                         _fl.Compute(0.0);
                     break;

@@ -74,6 +74,20 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
         [ParameterName("gidlmod"), ParameterInfo("parameter for GIDL selector")]
         private GivenParameter<int> _gidlMod = new GivenParameter<int>(0, false);
 
+        /// <summary>
+        /// Gets or sets the upper limit of Vbd-fgidl and Vbs-fgisl for gidlmod=1.
+        /// </summary>
+        [ParameterName("gidlclamp"), ParameterInfo("Upper limit of Vbd-fgidl and Vbs-fgisl for gidlmod=1")]
+        [Finite]
+        private GivenParameter<double> _gidlClamp = new GivenParameter<double>(-1e-5, false);
+
+        /// <summary>
+        /// Gets or sets the lower limit of Id/Vds in the thermal noise for tnoimod=1.
+        /// </summary>
+        [ParameterName("idovvds"), ParameterInfo("Lower limit of Id/Vds in the thermal noise for tnoimod=1")]
+        [Finite]
+        private GivenParameter<double> _idovVdsC = new GivenParameter<double>(1e-9, false);
+
         [ParameterName("paramchk"), ParameterInfo("Model parameter checking selector")]
         private GivenParameter<int> _paramChk = new GivenParameter<int>(1, false);
 
@@ -187,6 +201,13 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
         [Finite]
         private GivenParameter<double> _keta = new GivenParameter<double>(-0.047, false);
 
+        /// <summary>
+        /// Gets or sets the body-bias coefficient of non-uniform depletion width effect for the charges. The value of keta is used if it is not specified.
+        /// </summary>
+        [ParameterName("ketac"), ParameterInfo("Body-bias coefficient of non-uniform depletion width effect for the charges")]
+        [Finite]
+        private GivenParameter<double> _ketac = new GivenParameter<double>(-0.047, false);
+
         [ParameterName("phig"), ParameterInfo("Work function of gate")]
         [Finite]
         private GivenParameter<double> _phig = new GivenParameter<double>(4.05, false);
@@ -247,7 +268,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             set
             {
                 Utility.Finite(value, nameof(Nsd));
-                if (value > 1.000001e24)
+                if (value > 1.0e23) /* 4.8.3 */
                     _nsd = value * 1e-6;
                 else
                     _nsd = value;
@@ -267,7 +288,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             set
             {
                 Utility.Finite(value, nameof(Ngate));
-                if (value > 1.000001e24)
+                if (value > 1.0e23) /* 4.8.3 */
                     _ngate = value * 1e-6;
                 else
                     _ngate = value;
@@ -1499,6 +1520,13 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
         [Finite]
         private GivenParameter<double> _lketa = new GivenParameter<double>(0.0, false);
 
+        /// <summary>
+        /// Gets or sets the length dependence of ketac. The value of lketa is used if it is not specified.
+        /// </summary>
+        [ParameterName("lketac"), ParameterInfo("Length dependence of ketac")]
+        [Finite]
+        private GivenParameter<double> _lketac = new GivenParameter<double>(0.0, false);
+
         [ParameterName("lnsub"), ParameterInfo("Length dependence of nsub")]
         [Finite]
         private GivenParameter<double> _lnsub = new GivenParameter<double>(0.0, false);
@@ -2159,6 +2187,13 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
         [Finite]
         private GivenParameter<double> _wketa = new GivenParameter<double>(0.0, false);
 
+        /// <summary>
+        /// Gets or sets the width dependence of ketac. The value of wketa is used if it is not specified.
+        /// </summary>
+        [ParameterName("wketac"), ParameterInfo("Width dependence of ketac")]
+        [Finite]
+        private GivenParameter<double> _wketac = new GivenParameter<double>(0.0, false);
+
         [ParameterName("wnsub"), ParameterInfo("Width dependence of nsub")]
         [Finite]
         private GivenParameter<double> _wnsub = new GivenParameter<double>(0.0, false);
@@ -2818,6 +2853,13 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
         [ParameterName("pketa"), ParameterInfo("Cross-term dependence of keta")]
         [Finite]
         private GivenParameter<double> _pketa = new GivenParameter<double>(0.0, false);
+
+        /// <summary>
+        /// Gets or sets the cross-term dependence of ketac. The value of pketa is used if it is not specified.
+        /// </summary>
+        [ParameterName("pketac"), ParameterInfo("Cross-term dependence of ketac")]
+        [Finite]
+        private GivenParameter<double> _pketac = new GivenParameter<double>(0.0, false);
 
         [ParameterName("pnsub"), ParameterInfo("Cross-term dependence of nsub")]
         [Finite]

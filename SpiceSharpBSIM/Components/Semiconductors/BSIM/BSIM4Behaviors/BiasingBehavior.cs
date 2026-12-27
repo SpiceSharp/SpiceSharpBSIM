@@ -1,5 +1,5 @@
 ﻿/* ******************************************************************************
-   *  BSIM4 4.8.1 released by Chetan Kumar Dabhi 2/15/2017                      *
+   *  BSIM4 4.8.3, updated from 4.8.1 released by Chetan Kumar Dabhi 2/15/2017  *
    *  BSIM4 Model Equations                                                     *
    ******************************************************************************
 
@@ -414,7 +414,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             double T9, dT9_dVg, dT9_dVd, dT9_dVb;
             double T10, dT10_dVg, dT10_dVb, dT10_dVd;
             double T11, T12, T13, T14;
-            double tmp, Abulk, dAbulk_dVb, Abulk0, dAbulk0_dVb;
+            double tmp, Abulk, dAbulk_dVb, Abulk0, dAbulk0_dVb, Abulk0_Q, dAbulk0_Q_dVb;
             double Cclm, dCclm_dVg, dCclm_dVd, dCclm_dVb;
             double FP, dFP_dVg, PvagTerm, dPvagTerm_dVg, dPvagTerm_dVd, dPvagTerm_dVb;
             double VADITS, dVADITS_dVg, dVADITS_dVd;
@@ -467,7 +467,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             double vgdx, vgsx, epssub, toxe, epsrox;
             bool ChargeComputationNeeded, Check, Check1, Check2;
 
-            double m;
+            double mi, mq;
 
 
             ChargeComputationNeeded = _time != null || InitializeSmallSignal || InitializeTransient;
@@ -1488,9 +1488,35 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             }
             dAbulk_dVg *= T0;
             dAbulk_dVb = dAbulk_dVb * T0 + Abulk * dT0_dVb;
+            Abulk0_Q = Abulk0;
+            dAbulk0_Q_dVb = dAbulk0_dVb;
             dAbulk0_dVb = dAbulk0_dVb * T0 + Abulk0 * dT0_dVb;
             Abulk *= T0;
             Abulk0 *= T0;
+
+            /* The charges can have their own body-bias coefficient (4.8.3) */
+            if (Param.BSIM4ketac != Param.BSIM4keta)
+            {
+                T2 = Param.BSIM4ketac * Vbseff;
+                if (T2 >= -0.9)
+                {
+                    T0 = 1.0 / (1.0 + T2);
+                    dT0_dVb = -Param.BSIM4ketac * T0 * T0;
+                }
+                else
+                {
+                    T1 = 1.0 / (0.8 + T2);
+                    T0 = (17.0 + 20.0 * T2) * T1;
+                    dT0_dVb = -Param.BSIM4ketac * T1 * T1;
+                }
+                dAbulk0_Q_dVb = dAbulk0_Q_dVb * T0 + Abulk0_Q * dT0_dVb;
+                Abulk0_Q *= T0;
+            }
+            else
+            {
+                Abulk0_Q = Abulk0;
+                dAbulk0_Q_dVb = dAbulk0_dVb;
+            }
 
             /* Mobility calculation */
             if (ModelParameters.MtrlMod.Value != 0 && ModelParameters.MtrlCompatMod == 0)
@@ -2273,7 +2299,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             this._gm = Gm;
             this._gmbs = Gmb;
             this._idovVds = Ids;
-            if (this._idovVds <= 1.0e-9) this._idovVds = 1.0e-9;
+            if (this._idovVds <= ModelParameters.IdovVdsC) this._idovVds = ModelParameters.IdovVdsC;
 
             /* Calculate Rg */
             if ((Parameters.RgateMod > 1) ||
@@ -2535,7 +2561,9 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
 
                     }
                     T4 = vbs - Param.BSIM4fgisl;
-
+                    bool gislClamped = T4 > ModelParameters.GidlClamp;
+                    if (gislClamped)
+                        T4 = ModelParameters.GidlClamp;
                     if (T4 == 0)
                         T5 = EXPL_THRESHOLD;
                     else
@@ -2550,6 +2578,8 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                         T6 = MAX_EXPL;
                         Ggislb = 0.0;
                     }
+                    if (gislClamped)
+                        Ggislb = 0.0; /* The clamped factor does not depend on the bulk voltage */
                     Ggisls *= T6;
                     Ggislg *= T6;
                     Igisl *= T6;
@@ -2594,6 +2624,9 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                         Ggidlg = T3 * dT1_dVg;
                     }
                     T4 = vbd - Param.BSIM4fgidl;
+                    bool gidlClamped = T4 > ModelParameters.GidlClamp;
+                    if (gidlClamped)
+                        T4 = ModelParameters.GidlClamp;
                     if (T4 == 0)
                         T5 = EXPL_THRESHOLD;
                     else
@@ -2608,6 +2641,8 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                         T6 = MAX_EXPL;
                         Ggidlb = 0.0;
                     }
+                    if (gidlClamped)
+                        Ggidlb = 0.0; /* The clamped factor does not depend on the bulk voltage */
                     Ggidld *= T6;
                     Ggidlg *= T6;
                     Igidl *= T6;
@@ -2724,10 +2759,10 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                     dVaux_dVg *= dVgs_eff_dVg;
                 }
 
-                T2 = Vgs_eff * Vaux;
-                dT2_dVg = dVgs_eff_dVg * Vaux + Vgs_eff * dVaux_dVg;
-                dT2_dVd = Vgs_eff * dVaux_dVd;
-                dT2_dVb = Vgs_eff * dVaux_dVb;
+                T2 = Vgs * Vaux;
+                dT2_dVg = Vaux + Vgs * dVaux_dVg;
+                dT2_dVd = Vgs * dVaux_dVd;
+                dT2_dVb = Vgs * dVaux_dVb;
 
                 T11 = Param.BSIM4Aechvb;
                 T12 = Param.BSIM4Bechvb;
@@ -2950,9 +2985,9 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                     dVaux_dVg = -dVaux_dVb * dVgs_eff_dVg;
                 }
 
-                T2 = (Vgs_eff - Vbseff) * Vaux;
-                dT2_dVg = dVgs_eff_dVg * Vaux + (Vgs_eff - Vbseff) * dVaux_dVg;
-                dT2_dVb = -Vaux + (Vgs_eff - Vbseff) * dVaux_dVb;
+                T2 = (Vgs - Vbs) * Vaux;
+                dT2_dVg = Vaux + (Vgs - Vbs) * dVaux_dVg;
+                dT2_dVb = -Vaux + (Vgs - Vbs) * dVaux_dVb * dVbseff_dVb; /* to Vbs, not Vbseff */
 
                 T11 = 4.97232e-7 * Param.BSIM4weff
                     * Param.BSIM4leff * Param.BSIM4ToxRatio;
@@ -2983,7 +3018,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
 
                 Igbacc = T11 * T2 * T6;
                 dIgbacc_dVg = T11 * (T2 * dT6_dVg + T6 * dT2_dVg);
-                dIgbacc_dVb = T11 * (T2 * dT6_dVb + T6 * dT2_dVb);
+                dIgbacc_dVb = T11 * (T2 * dT6_dVb * dVbseff_dVb + T6 * dT2_dVb);
 
 
                 T0 = tmp * Param.BSIM4nigbinv;
@@ -3011,10 +3046,10 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                     dVaux_dVg *= dVoxdepinv_dVg;
                 }
 
-                T2 = (Vgs_eff - Vbseff) * Vaux;
-                dT2_dVg = dVgs_eff_dVg * Vaux + (Vgs_eff - Vbseff) * dVaux_dVg;
-                dT2_dVd = (Vgs_eff - Vbseff) * dVaux_dVd;
-                dT2_dVb = -Vaux + (Vgs_eff - Vbseff) * dVaux_dVb;
+                T2 = (Vgs - Vbs) * Vaux;
+                dT2_dVg = Vaux + (Vgs - Vbs) * dVaux_dVg;
+                dT2_dVd = (Vgs - Vbs) * dVaux_dVd;
+                dT2_dVb = -Vaux + (Vgs - Vbs) * dVaux_dVb * dVbseff_dVb; /* to Vbs, not Vbseff */
 
                 T11 *= 0.75610;
                 T12 *= 1.31724;
@@ -3046,12 +3081,12 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                 Igbinv = T11 * T2 * T6;
                 dIgbinv_dVg = T11 * (T2 * dT6_dVg + T6 * dT2_dVg);
                 dIgbinv_dVd = T11 * (T2 * dT6_dVd + T6 * dT2_dVd);
-                dIgbinv_dVb = T11 * (T2 * dT6_dVb + T6 * dT2_dVb);
+                dIgbinv_dVb = T11 * (T2 * dT6_dVb * dVbseff_dVb + T6 * dT2_dVb);
 
                 this._igb = Igbinv + Igbacc;
                 this._gIgbg = dIgbinv_dVg + dIgbacc_dVg;
                 this._gIgbd = dIgbinv_dVd;
-                this._gIgbb = (dIgbinv_dVb + dIgbacc_dVb) * dVbseff_dVb;
+                this._gIgbb = dIgbinv_dVb + dIgbacc_dVb;
             }
             else
             {
@@ -3121,7 +3156,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
 
             if (ModelParameters.TnoiMod == 0)
             {
-                Abulk = Abulk0 * Param.BSIM4abulkCVfactor;
+                Abulk = Abulk0_Q * Param.BSIM4abulkCVfactor;
                 Vdsat = Vgsteff / Abulk;
                 T0 = Vdsat - Vds - DELTA_4;
                 T1 = Math.Sqrt(T0 * T0 + 4.0 * DELTA_4 * Vdsat);
@@ -3235,8 +3270,8 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                     One_Third_CoxWL = CoxWL / 3.0;
                     Two_Third_CoxWL = 2.0 * One_Third_CoxWL;
 
-                    AbulkCV = Abulk0 * Param.BSIM4abulkCVfactor;
-                    dAbulkCV_dVb = Param.BSIM4abulkCVfactor * dAbulk0_dVb * dVbseff_dVb;
+                    AbulkCV = Abulk0_Q * Param.BSIM4abulkCVfactor;
+                    dAbulkCV_dVb = Param.BSIM4abulkCVfactor * dAbulk0_Q_dVb * dVbseff_dVb;
 
                     dVdsat_dVg = 1.0 / AbulkCV;  /*4.6.2*/
                     Vdsat = Vgst * dVdsat_dVg;
@@ -3651,8 +3686,8 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                     dQsub0_dVb = -T2 * (dVfbeff_dVb + dVbseffCV_dVb
                                + dVgsteff_dVb);
 
-                    AbulkCV = Abulk0 * Param.BSIM4abulkCVfactor;
-                    dAbulkCV_dVb = Param.BSIM4abulkCVfactor * dAbulk0_dVb;
+                    AbulkCV = Abulk0_Q * Param.BSIM4abulkCVfactor;
+                    dAbulkCV_dVb = Param.BSIM4abulkCVfactor * dAbulk0_Q_dVb;
                     VdsatCV = Vgsteff / AbulkCV;
 
                     T0 = VdsatCV - Vds - DELTA_4;
@@ -3922,8 +3957,8 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                     dCoxeff_dVg *= dTcen_dVg;
                     CoxWLcen = CoxWL * Coxeff / ModelTemperature.Coxe;
 
-                    AbulkCV = Abulk0 * Param.BSIM4abulkCVfactor;
-                    dAbulkCV_dVb = Param.BSIM4abulkCVfactor * dAbulk0_dVb;
+                    AbulkCV = Abulk0_Q * Param.BSIM4abulkCVfactor;
+                    dAbulkCV_dVb = Param.BSIM4abulkCVfactor * dAbulk0_Q_dVb;
                     VdsatCV = VgDP / AbulkCV;
 
                     T0 = VdsatCV - Vds - DELTA_4;
@@ -5116,42 +5151,49 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
              *  Loading RHS
              */
 
-            m = Parameters.M;
+            /* Currents and charges can have a separate multiplier */
+            mi = Parameters.M * Parameters.MultI;
+            mq = Parameters.M * Parameters.MultQ;
 
 
-            this._dnodeprimePtr.Value += m * (ceqjd - ceqbd + ceqgdtot
-                                                        - ceqdrn - ceqqd + Idtoteq);
-            this._gnodeprimePtr.Value -= m * (ceqqg - ceqgcrg + Igtoteq);
+            this._dnodeprimePtr.Value += mi * (ceqjd - ceqbd + ceqgdtot - ceqdrn + Idtoteq)
+                + mq * (-ceqqd);
+            this._gnodeprimePtr.Value -= mi * (-ceqgcrg + Igtoteq)
+                + mq * ceqqg;
 
             if (Parameters.RgateMod == 2)
-                this._gnodeextPtr.Value -= m * ceqgcrg;
+                this._gnodeextPtr.Value -= mi * ceqgcrg;
             else if (Parameters.RgateMod == 3)
-                this._gnodemidPtr.Value -= m * (ceqqgmid + ceqgcrg);
+                this._gnodemidPtr.Value -= mi * ceqgcrg
+                    + mq * ceqqgmid;
 
             if (Parameters.RbodyMod.Value == 0)
             {
-                this._bnodeprimePtr.Value += m * (ceqbd + ceqbs - ceqjd
-                                                            - ceqjs - ceqqb + Ibtoteq);
-                this._snodeprimePtr.Value += m * (ceqdrn - ceqbs + ceqjs
-                                  + ceqqg + ceqqb + ceqqd + ceqqgmid - ceqgstot + Istoteq);
+                this._bnodeprimePtr.Value += mi * (ceqbd + ceqbs - ceqjd - ceqjs + Ibtoteq)
+                    + mq * (-ceqqb);
+                this._snodeprimePtr.Value += mi * (ceqdrn - ceqbs + ceqjs - ceqgstot + Istoteq)
+                    + mq * (ceqqg + ceqqb + ceqqd + ceqqgmid);
             }
             else
             {
-                this._dbnodePtr.Value -= m * (ceqjd + ceqqjd);
-                this._bnodeprimePtr.Value += m * (ceqbd + ceqbs - ceqqb + Ibtoteq);
-                this._sbnodePtr.Value -= m * (ceqjs + ceqqjs);
-                this._snodeprimePtr.Value += m * (ceqdrn - ceqbs + ceqjs + ceqqd
-                    + ceqqg + ceqqb + ceqqjd + ceqqjs + ceqqgmid - ceqgstot + Istoteq);
+                this._dbnodePtr.Value -= mi * ceqjd
+                    + mq * ceqqjd;
+                this._bnodeprimePtr.Value += mi * (ceqbd + ceqbs + Ibtoteq)
+                    + mq * (-ceqqb);
+                this._sbnodePtr.Value -= mi * ceqjs
+                    + mq * ceqqjs;
+                this._snodeprimePtr.Value += mi * (ceqdrn - ceqbs + ceqjs - ceqgstot + Istoteq)
+                    + mq * (ceqqd + ceqqg + ceqqb + ceqqjd + ceqqjs + ceqqgmid);
             }
 
             if (ModelParameters.RdsMod.Value != 0)
             {
-                this._dnodePtr.Value -= m * ceqgdtot;
-                this._snodePtr.Value += m * ceqgstot;
+                this._dnodePtr.Value -= mi * ceqgdtot;
+                this._snodePtr.Value += mi * ceqgstot;
             }
 
             if (Parameters.TrnqsMod.Value != 0)
-                _qPtr.Value += m * (cqcheq - cqdef);
+                _qPtr.Value += mq * (cqcheq - cqdef);
 
             /*
              *  Loading matrix
@@ -5179,99 +5221,122 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
 
             if (Parameters.RgateMod == 1)
             {
-                this._gegePtr.Value += m * geltd;
-                this._gpgePtr.Value -= m * geltd;
-                this._gegpPtr.Value -= m * geltd;
-                this._gpgpPtr.Value += m * (gcggb + geltd - ggtg + gIgtotg);
-                this._gpdpPtr.Value += m * (gcgdb - ggtd + gIgtotd);
-                this._gpspPtr.Value += m * (gcgsb - ggts + gIgtots);
-                this._gpbpPtr.Value += m * (gcgbb - ggtb + gIgtotb);
+                this._gegePtr.Value += mi * geltd;
+                this._gpgePtr.Value -= mi * geltd;
+                this._gegpPtr.Value -= mi * geltd;
+                this._gpgpPtr.Value += mi * (geltd + gIgtotg)
+                    + mq * (gcggb - ggtg);
+                this._gpdpPtr.Value += mi * gIgtotd
+                    + mq * (gcgdb - ggtd);
+                this._gpspPtr.Value += mi * gIgtots
+                    + mq * (gcgsb - ggts);
+                this._gpbpPtr.Value += mi * gIgtotb
+                    + mq * (gcgbb - ggtb);
             } /* WDLiu: gcrg already subtracted from all gcrgg below */
             else if (Parameters.RgateMod == 2)
             {
-                this._gegePtr.Value += m * gcrg;
-                this._gegpPtr.Value += m * gcrgg;
-                this._gedpPtr.Value += m * gcrgd;
-                this._gespPtr.Value += m * gcrgs;
-                this._gebpPtr.Value += m * gcrgb;
+                this._gegePtr.Value += mi * gcrg;
+                this._gegpPtr.Value += mi * gcrgg;
+                this._gedpPtr.Value += mi * gcrgd;
+                this._gespPtr.Value += mi * gcrgs;
+                this._gebpPtr.Value += mi * gcrgb;
 
-                this._gpgePtr.Value -= m * gcrg;
-                this._gpgpPtr.Value += m * (gcggb - gcrgg - ggtg + gIgtotg);
-                this._gpdpPtr.Value += m * (gcgdb - gcrgd - ggtd + gIgtotd);
-                this._gpspPtr.Value += m * (gcgsb - gcrgs - ggts + gIgtots);
-                this._gpbpPtr.Value += m * (gcgbb - gcrgb - ggtb + gIgtotb);
+                this._gpgePtr.Value -= mi * gcrg;
+                this._gpgpPtr.Value += mi * (-gcrgg + gIgtotg)
+                    + mq * (gcggb - ggtg);
+                this._gpdpPtr.Value += mi * (-gcrgd + gIgtotd)
+                    + mq * (gcgdb - ggtd);
+                this._gpspPtr.Value += mi * (-gcrgs + gIgtots)
+                    + mq * (gcgsb - ggts);
+                this._gpbpPtr.Value += mi * (-gcrgb + gIgtotb)
+                    + mq * (gcgbb - ggtb);
             }
             else if (Parameters.RgateMod == 3)
             {
-                this._gegePtr.Value += m * geltd;
-                this._gegmPtr.Value -= m * geltd;
-                this._gmgePtr.Value -= m * geltd;
-                this._gmgmPtr.Value += m * (geltd + gcrg + gcgmgmb);
+                this._gegePtr.Value += mi * geltd;
+                this._gegmPtr.Value -= mi * geltd;
+                this._gmgePtr.Value -= mi * geltd;
+                this._gmgmPtr.Value += mi * (geltd + gcrg)
+                    + mq * gcgmgmb;
 
-                this._gmdpPtr.Value += m * (gcrgd + gcgmdb);
-                this._gmgpPtr.Value += m * gcrgg;
-                this._gmspPtr.Value += m * (gcrgs + gcgmsb);
-                this._gmbpPtr.Value += m * (gcrgb + gcgmbb);
+                this._gmdpPtr.Value += mi * gcrgd
+                    + mq * gcgmdb;
+                this._gmgpPtr.Value += mi * gcrgg;
+                this._gmspPtr.Value += mi * gcrgs
+                    + mq * gcgmsb;
+                this._gmbpPtr.Value += mi * gcrgb
+                    + mq * gcgmbb;
 
-                this._dpgmPtr.Value += m * gcdgmb;
-                this._gpgmPtr.Value -= m * gcrg;
-                this._spgmPtr.Value += m * gcsgmb;
-                this._bpgmPtr.Value += m * gcbgmb;
+                this._dpgmPtr.Value += mq * gcdgmb;
+                this._gpgmPtr.Value -= mi * gcrg;
+                this._spgmPtr.Value += mq * gcsgmb;
+                this._bpgmPtr.Value += mq * gcbgmb;
 
-                this._gpgpPtr.Value += m * (gcggb - gcrgg - ggtg + gIgtotg);
-                this._gpdpPtr.Value += m * (gcgdb - gcrgd - ggtd + gIgtotd);
-                this._gpspPtr.Value += m * (gcgsb - gcrgs - ggts + gIgtots);
-                this._gpbpPtr.Value += m * (gcgbb - gcrgb - ggtb + gIgtotb);
+                this._gpgpPtr.Value += mi * (-gcrgg + gIgtotg)
+                    + mq * (gcggb - ggtg);
+                this._gpdpPtr.Value += mi * (-gcrgd + gIgtotd)
+                    + mq * (gcgdb - ggtd);
+                this._gpspPtr.Value += mi * (-gcrgs + gIgtots)
+                    + mq * (gcgsb - ggts);
+                this._gpbpPtr.Value += mi * (-gcrgb + gIgtotb)
+                    + mq * (gcgbb - ggtb);
             }
             else
             {
-                this._gpgpPtr.Value += m * (gcggb - ggtg + gIgtotg);
-                this._gpdpPtr.Value += m * (gcgdb - ggtd + gIgtotd);
-                this._gpspPtr.Value += m * (gcgsb - ggts + gIgtots);
-                this._gpbpPtr.Value += m * (gcgbb - ggtb + gIgtotb);
+                this._gpgpPtr.Value += mi * gIgtotg
+                    + mq * (gcggb - ggtg);
+                this._gpdpPtr.Value += mi * gIgtotd
+                    + mq * (gcgdb - ggtd);
+                this._gpspPtr.Value += mi * gIgtots
+                    + mq * (gcgsb - ggts);
+                this._gpbpPtr.Value += mi * gIgtotb
+                    + mq * (gcgbb - ggtb);
             }
 
             if (ModelParameters.RdsMod.Value != 0)
             {
-                this._dgpPtr.Value += m * gdtotg;
-                this._dspPtr.Value += m * gdtots;
-                this._dbpPtr.Value += m * gdtotb;
-                this._sdpPtr.Value += m * gstotd;
-                this._sgpPtr.Value += m * gstotg;
-                this._sbpPtr.Value += m * gstotb;
+                this._dgpPtr.Value += mi * gdtotg;
+                this._dspPtr.Value += mi * gdtots;
+                this._dbpPtr.Value += mi * gdtotb;
+                this._sdpPtr.Value += mi * gstotd;
+                this._sgpPtr.Value += mi * gstotg;
+                this._sbpPtr.Value += mi * gstotb;
             }
 
-            this._dpdpPtr.Value += m * (gdpr + this._gds + this._gbd + T1 * ddxpart_dVd
-                                    - gdtotd + RevSum + gcddb + gbdpdp + dxpart * ggtd - gIdtotd);
-            this._dpdPtr.Value -= m * (gdpr + gdtot);
-            this._dpgpPtr.Value += m * (Gm + gcdgb - gdtotg + gbdpg - gIdtotg
-                                    + dxpart * ggtg + T1 * ddxpart_dVg);
-            this._dpspPtr.Value -= m * (this._gds + gdtots - dxpart * ggts + gIdtots
-                                    - T1 * ddxpart_dVs + FwdSum - gcdsb - gbdpsp);
-            this._dpbpPtr.Value -= m * (gjbd + gdtotb - Gmbs - gcdbb - gbdpb + gIdtotb
-                                    - T1 * ddxpart_dVb - dxpart * ggtb);
+            this._dpdpPtr.Value += mi * (gdpr + this._gds + this._gbd - gdtotd + RevSum + gbdpdp - gIdtotd)
+                + mq * (T1 * ddxpart_dVd + gcddb + dxpart * ggtd);
+            this._dpdPtr.Value -= mi * (gdpr + gdtot);
+            this._dpgpPtr.Value += mi * (Gm - gdtotg + gbdpg - gIdtotg)
+                + mq * (gcdgb + dxpart * ggtg + T1 * ddxpart_dVg);
+            this._dpspPtr.Value -= mi * (this._gds + gdtots + gIdtots + FwdSum - gbdpsp)
+                + mq * (-dxpart * ggts - T1 * ddxpart_dVs - gcdsb);
+            this._dpbpPtr.Value -= mi * (gjbd + gdtotb - Gmbs - gbdpb + gIdtotb)
+                + mq * (-gcdbb - T1 * ddxpart_dVb - dxpart * ggtb);
 
-            this._ddpPtr.Value -= m * (gdpr - gdtotd);
-            this._ddPtr.Value += m * (gdpr + gdtot);
+            this._ddpPtr.Value -= mi * (gdpr - gdtotd);
+            this._ddPtr.Value += mi * (gdpr + gdtot);
 
-            this._spdpPtr.Value -= m * (this._gds + gstotd + RevSum - gcsdb - gbspdp
-                                    - T1 * dsxpart_dVd - sxpart * ggtd + gIstotd);
-            this._spgpPtr.Value += m * (gcsgb - Gm - gstotg + gbspg + sxpart * ggtg
-                                    + T1 * dsxpart_dVg - gIstotg);
-            this._spspPtr.Value += m * (gspr + this._gds + this._gbs + T1 * dsxpart_dVs
-                                    - gstots + FwdSum + gcssb + gbspsp + sxpart * ggts - gIstots);
-            this._spsPtr.Value -= m * (gspr + gstot);
-            this._spbpPtr.Value -= m * (gjbs + gstotb + Gmbs - gcsbb - gbspb - sxpart * ggtb
-                                    - T1 * dsxpart_dVb + gIstotb);
+            this._spdpPtr.Value -= mi * (this._gds + gstotd + RevSum - gbspdp + gIstotd)
+                + mq * (-gcsdb - T1 * dsxpart_dVd - sxpart * ggtd);
+            this._spgpPtr.Value += mi * (-Gm - gstotg + gbspg - gIstotg)
+                + mq * (gcsgb + sxpart * ggtg + T1 * dsxpart_dVg);
+            this._spspPtr.Value += mi * (gspr + this._gds + this._gbs - gstots + FwdSum + gbspsp - gIstots)
+                + mq * (T1 * dsxpart_dVs + gcssb + sxpart * ggts);
+            this._spsPtr.Value -= mi * (gspr + gstot);
+            this._spbpPtr.Value -= mi * (gjbs + gstotb + Gmbs - gbspb + gIstotb)
+                + mq * (-gcsbb - sxpart * ggtb - T1 * dsxpart_dVb);
 
-            this._sspPtr.Value -= m * (gspr - gstots);
-            this._ssPtr.Value += m * (gspr + gstot);
+            this._sspPtr.Value -= mi * (gspr - gstots);
+            this._ssPtr.Value += mi * (gspr + gstot);
 
-            this._bpdpPtr.Value += m * (gcbdb - gjbd + gbbdp - gIbtotd);
-            this._bpgpPtr.Value += m * (gcbgb - this._gbgs - gIbtotg);
-            this._bpspPtr.Value += m * (gcbsb - gjbs + gbbsp - gIbtots);
-            this._bpbpPtr.Value += m * (gjbd + gjbs + gcbbb - this._gbbs
-                                    - gIbtotb);
+            this._bpdpPtr.Value += mi * (-gjbd + gbbdp - gIbtotd)
+                + mq * gcbdb;
+            this._bpgpPtr.Value += mi * (-this._gbgs - gIbtotg)
+                + mq * gcbgb;
+            this._bpspPtr.Value += mi * (-gjbs + gbbsp - gIbtots)
+                + mq * gcbsb;
+            this._bpbpPtr.Value += mi * (gjbd + gjbs - this._gbbs - gIbtotb)
+                + mq * gcbbb;
 
             ggidld = this._ggidld;
             ggidlg = this._ggidlg;
@@ -5281,67 +5346,69 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             ggislb = this._ggislb;
 
             /* stamp gidl */
-            this._dpdpPtr.Value += m * ggidld;
-            this._dpgpPtr.Value += m * ggidlg;
-            this._dpspPtr.Value -= m * (ggidlg + ggidld + ggidlb);
-            this._dpbpPtr.Value += m * ggidlb;
-            this._bpdpPtr.Value -= m * ggidld;
-            this._bpgpPtr.Value -= m * ggidlg;
-            this._bpspPtr.Value += m * (ggidlg + ggidld + ggidlb);
-            this._bpbpPtr.Value -= m * ggidlb;
+            this._dpdpPtr.Value += mi * ggidld;
+            this._dpgpPtr.Value += mi * ggidlg;
+            this._dpspPtr.Value -= mi * (ggidlg + ggidld + ggidlb);
+            this._dpbpPtr.Value += mi * ggidlb;
+            this._bpdpPtr.Value -= mi * ggidld;
+            this._bpgpPtr.Value -= mi * ggidlg;
+            this._bpspPtr.Value += mi * (ggidlg + ggidld + ggidlb);
+            this._bpbpPtr.Value -= mi * ggidlb;
             /* stamp gisl */
-            this._spdpPtr.Value -= m * (ggisls + ggislg + ggislb);
-            this._spgpPtr.Value += m * ggislg;
-            this._spspPtr.Value += m * ggisls;
-            this._spbpPtr.Value += m * ggislb;
-            this._bpdpPtr.Value += m * (ggislg + ggisls + ggislb);
-            this._bpgpPtr.Value -= m * ggislg;
-            this._bpspPtr.Value -= m * ggisls;
-            this._bpbpPtr.Value -= m * ggislb;
+            this._spdpPtr.Value -= mi * (ggisls + ggislg + ggislb);
+            this._spgpPtr.Value += mi * ggislg;
+            this._spspPtr.Value += mi * ggisls;
+            this._spbpPtr.Value += mi * ggislb;
+            this._bpdpPtr.Value += mi * (ggislg + ggisls + ggislb);
+            this._bpgpPtr.Value -= mi * ggislg;
+            this._bpspPtr.Value -= mi * ggisls;
+            this._bpbpPtr.Value -= mi * ggislb;
 
 
             if (Parameters.RbodyMod.Value != 0)
             {
-                this._dpdbPtr.Value += m * (gcdbdb - this._gbd);
-                this._spsbPtr.Value -= m * (this._gbs - gcsbsb);
+                this._dpdbPtr.Value += mi * (-this._gbd)
+                    + mq * gcdbdb;
+                this._spsbPtr.Value -= mi * this._gbs
+                    + mq * (-gcsbsb);
 
-                this._dbdpPtr.Value += m * (gcdbdb - this._gbd);
-                this._dbdbPtr.Value += m * (this._gbd - gcdbdb
-                                        + this._grbpd + this._grbdb);
-                this._dbbpPtr.Value -= m * this._grbpd;
-                this._dbbPtr.Value -= m * this._grbdb;
+                this._dbdpPtr.Value += mi * (-this._gbd)
+                    + mq * gcdbdb;
+                this._dbdbPtr.Value += mi * (this._gbd + this._grbpd + this._grbdb)
+                    + mq * (-gcdbdb);
+                this._dbbpPtr.Value -= mi * this._grbpd;
+                this._dbbPtr.Value -= mi * this._grbdb;
 
-                this._bpdbPtr.Value -= m * this._grbpd;
-                this._bpbPtr.Value -= m * this._grbpb;
-                this._bpsbPtr.Value -= m * this._grbps;
-                this._bpbpPtr.Value += m * (this._grbpd + this._grbps
-                                        + this._grbpb);
+                this._bpdbPtr.Value -= mi * this._grbpd;
+                this._bpbPtr.Value -= mi * this._grbpb;
+                this._bpsbPtr.Value -= mi * this._grbps;
+                this._bpbpPtr.Value += mi * (this._grbpd + this._grbps + this._grbpb);
                 /* WDLiu: (gcbbb - this._gbbs) already added to BPbpPtr */
 
-                this._sbspPtr.Value += m * (gcsbsb - this._gbs);
-                this._sbbpPtr.Value -= m * this._grbps;
-                this._sbbPtr.Value -= m * this._grbsb;
-                this._sbsbPtr.Value += m * (this._gbs - gcsbsb
-                                        + this._grbps + this._grbsb);
+                this._sbspPtr.Value += mi * (-this._gbs)
+                    + mq * gcsbsb;
+                this._sbbpPtr.Value -= mi * this._grbps;
+                this._sbbPtr.Value -= mi * this._grbsb;
+                this._sbsbPtr.Value += mi * (this._gbs + this._grbps + this._grbsb)
+                    + mq * (-gcsbsb);
 
-                this._bdbPtr.Value -= m * this._grbdb;
-                this._bbpPtr.Value -= m * this._grbpb;
-                this._bsbPtr.Value -= m * this._grbsb;
-                this._bbPtr.Value += m * (this._grbsb + this._grbdb
-                                      + this._grbpb);
+                this._bdbPtr.Value -= mi * this._grbdb;
+                this._bbpPtr.Value -= mi * this._grbpb;
+                this._bsbPtr.Value -= mi * this._grbsb;
+                this._bbPtr.Value += mi * (this._grbsb + this._grbdb + this._grbpb);
             }
 
             if (Parameters.TrnqsMod.Value != 0)
             {
-                this._qqPtr.Value += m * (gqdef + this._gtau);
-                this._qgpPtr.Value += m * (ggtg - gcqgb);
-                this._qdpPtr.Value += m * (ggtd - gcqdb);
-                this._qspPtr.Value += m * (ggts - gcqsb);
-                this._qbpPtr.Value += m * (ggtb - gcqbb);
+                this._qqPtr.Value += mq * (gqdef + this._gtau);
+                this._qgpPtr.Value += mq * (ggtg - gcqgb);
+                this._qdpPtr.Value += mq * (ggtd - gcqdb);
+                this._qspPtr.Value += mq * (ggts - gcqsb);
+                this._qbpPtr.Value += mq * (ggtb - gcqbb);
 
-                this._dpqPtr.Value += m * dxpart * this._gtau;
-                this._spqPtr.Value += m * sxpart * this._gtau;
-                this._gpqPtr.Value -= m * this._gtau;
+                this._dpqPtr.Value += mq * dxpart * this._gtau;
+                this._spqPtr.Value += mq * sxpart * this._gtau;
+                this._gpqPtr.Value -= mq * this._gtau;
             }
 
         line1000:;
