@@ -15,7 +15,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM1Behaviors
     /// Load behavior for a <see cref="BSIM1" />
     /// </summary>
     [BehaviorFor(typeof(BSIM1)), AddBehaviorIfNo(typeof(IBiasingBehavior))]
-    public class BiasingBehavior : TemperatureBehavior, IBiasingBehavior, ITimeBehavior
+    public partial class BiasingBehavior : TemperatureBehavior, IBiasingBehavior, ITimeBehavior
     {
         private readonly IIterationSimulationState _iteration;
         private readonly IIntegrationMethod _method;
@@ -147,7 +147,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM1Behaviors
         }
 
         /// <inheritdoc />
-        public void InitializeStates()
+        public virtual void InitializeStates()
         {
             if (_time.UseIc)
             {
@@ -164,7 +164,12 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM1Behaviors
             InitializeTransient = false;
         }
 
-        void IBiasingBehavior.Load()
+        void IBiasingBehavior.Load() => Load();
+
+        /// <summary>
+        /// Loads the Y-matrix and right hand side vector.
+        /// </summary>
+        protected virtual void Load()
         {
             double DrainSatCurrent = 0.0;
             double EffectiveLength = 0.0;

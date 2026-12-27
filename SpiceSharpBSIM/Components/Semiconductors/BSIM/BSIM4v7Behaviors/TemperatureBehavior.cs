@@ -199,7 +199,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v7Behaviors
         /// </returns>
         private bool NeedsInternalNode(GivenParameter<double> squares, int type)
         {
-            if ((ModelParameters.RdsMod != 0) || (ModelParameters.TnoiMod == 1 && (this is INoiseBehavior)))
+            if ((ModelParameters.RdsMod != 0) || (ModelParameters.TnoiMod == 1 && (this is INoiseBehavior || this is ITimeNoiseBehavior)))
                 return true;
             if (ModelParameters.SheetResistance > 0)
             {

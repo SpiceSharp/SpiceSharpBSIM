@@ -213,210 +213,23 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v5Behaviors
         /// <inheritdoc />
         void INoiseBehavior.Compute()
         {
-            double T0, T1, T2, T5, T10, T11;
-            double Vds, Ssi, Swi;
-            double tmp = 0.0, gdpr, gspr, npart_theta = 0.0, npart_beta = 0.0, igsquare, bodymode;
+            double frequency = _state.Point.Value.Frequency;
+            double temperature = _temperature.Temperature;
+            var noise = GetNoiseSources();
 
-            double m = Parameters.M;
-
-            if (ModelParameters.TnoiMod == 0)
-            {
-                if (ModelParameters.RdsMod == 0)
-                {
-                    gspr = this._sourceConductance;
-                    gdpr = this._drainConductance;
-                    if (this._grdsw > 0.0)
-                        tmp = 1.0 / this._grdsw; /* tmp used below */
-                    else
-                        tmp = 0.0;
-                }
-                else
-                {
-                    gspr = this._gstot;
-                    gdpr = this._gdtot;
-                    tmp = 0.0;
-                }
-            }
-            else
-            {
-                T5 = this._vgsteff / this._esatL;
-                T5 *= T5;
-                npart_beta = ModelParameters.Rnoia * (1.0 + T5
-                           * ModelParameters.Tnoia * Param.BSIM4leff);
-                npart_theta = ModelParameters.Rnoib * (1.0 + T5
-                            * ModelParameters.Tnoib * Param.BSIM4leff);
-                if (ModelParameters.RdsMod == 0)
-                {
-                    gspr = this._sourceConductance;
-                    gdpr = this._drainConductance;
-                }
-                else
-                {
-                    gspr = this._gstot;
-                    gdpr = this._gdtot;
-                }
-
-                if (this._vds >= 0.0)
-                    gspr = gspr / (1.0 + npart_theta * npart_theta * gspr
-                         / this._idovVds);
-                else
-                    gdpr = gdpr / (1.0 + npart_theta * npart_theta * gdpr
-                         / this._idovVds);
-            }
-
-            _rd.Compute(gdpr * m, _temperature.Temperature);
-            _rs.Compute(gspr * m, _temperature.Temperature);
-
-            if (Parameters.RgateMod == 1 || Parameters.RgateMod == 2)
-                _rg.Compute(this._grgeltd * m, _temperature.Temperature);
-            else if (Parameters.RgateMod == 3)
-                _rg.Compute(this._grgeltd * m, _temperature.Temperature);
-            else
-                _rg?.Compute(0.0, _temperature.Temperature);
-
-            bodymode = 5;
-            if (Parameters.RbodyMod == 2)
-            {
-                if ((!ModelParameters.Rbps0.Given) ||
-              (!ModelParameters.Rbpd0.Given))
-                    bodymode = 1;
-                else
-             if ((!ModelParameters.Rbsbx0.Given && !ModelParameters.Rbsby0.Given) ||
-                  (!ModelParameters.Rbdbx0.Given && !ModelParameters.Rbdby0.Given))
-                    bodymode = 3;
-            }
-
-            if (Parameters.RbodyMod.Value != 0)
-            {
-                if (bodymode == 5)
-                {
-                    _rbps.Compute(this._grbps * m, _temperature.Temperature);
-                    _rbpd.Compute(this._grbpd * m, _temperature.Temperature);
-                    _rbpb.Compute(this._grbpb * m, _temperature.Temperature);
-                    _rbsb.Compute(this._grbsb * m, _temperature.Temperature);
-                    _rbdb.Compute(this._grbdb * m, _temperature.Temperature);
-                }
-                if (bodymode == 3)
-                {
-                    _rbps.Compute(this._grbps * m, _temperature.Temperature);
-                    _rbpd.Compute(this._grbpd * m, _temperature.Temperature);
-                    _rbpb.Compute(this._grbpb * m, _temperature.Temperature);
-                    _rbsb.Compute(0.0, _temperature.Temperature);
-                    _rbdb.Compute(0.0, _temperature.Temperature);
-                }
-                if (bodymode == 1)
-                {
-                    _rbpb.Compute(this._grbpb * m, _temperature.Temperature);
-                    _rbps.Compute(0.0, _temperature.Temperature);
-                    _rbsb.Compute(0.0, _temperature.Temperature);
-                    _rbpd.Compute(0.0, _temperature.Temperature);
-                    _rbdb.Compute(0.0, _temperature.Temperature);
-                }
-            }
-
-            switch (ModelParameters.TnoiMod)
-            {
-                case 0:
-                    T0 = this._ueff * Math.Abs(this._qinv);
-                    T1 = T0 * tmp + Param.BSIM4leff
-                       * Param.BSIM4leff;
-                    _id.Compute((T0 / T1) * ModelParameters.Ntnoi * m, _temperature.Temperature);
-                    break;
-                case 1:
-                    T0 = this._gm + this._gmbs + this._gds;
-                    T0 *= T0;
-                    igsquare = npart_theta * npart_theta * T0 / this._idovVds;
-                    T1 = npart_beta * (this._gm
-                       + this._gmbs) + this._gds;
-                    T2 = T1 * T1 / this._idovVds;
-                    _id.Compute((T2 - igsquare) * m, _temperature.Temperature);
-                    break;
-            }
-
-            switch (ModelParameters.FnoiMod)
-            {
-                case 0:
-                    _fl.Compute(m * ModelParameters.Kf
-                          * Math.Exp(ModelParameters.Af
-                          * Math.Log(Math.Max(Math.Abs(this._cd),
-                          1e-38)))
-                          / (Math.Pow(_state.Point.Value.Frequency, ModelParameters.Ef)
-                          * Param.BSIM4leff
-                          * Param.BSIM4leff
-                          * ModelTemperature.Coxe));
-                    break;
-                case 1:
-                    Vds = this._vds;
-                    if (Vds < 0.0)
-                        Vds = -Vds;
-
-                    Ssi = Eval1ovFNoise(Vds, _state.Point.Value.Frequency, _temperature.Temperature);
-                    T10 = ModelParameters.OxideTrapDensityA
-                        * Constants.Boltzmann * _temperature.Temperature;
-                    T11 = Param.BSIM4weff * Parameters.Nf * Param.BSIM4leff
-                        * Math.Pow(_state.Point.Value.Frequency, ModelParameters.Ef) * 1.0e10
-                        * this._nstar * this._nstar;
-                    Swi = T10 / T11 * this._cd
-                        * this._cd;
-                    T1 = Swi + Ssi;
-                    if (T1 > 0.0)
-                        _fl.Compute(m * (Ssi * Swi) / T1);
-                    else
-                        _fl.Compute(0.0);
-                    break;
-            }
-
-            if (this._mode >= 0)
-            {
-                /* bugfix  */
-                _nigs.Compute(m * (this._igs + this._igcs));
-                _nigd.Compute(m * (this._igd + this._igcd));
-            }
-            else
-            {
-                _nigs.Compute(m * (this._igs + this._igcd));
-                _nigd.Compute(m * (this._igd + this._igcs));
-            }
-            _nigb.Compute(m * this._igb);
-        }
-
-        private double Eval1ovFNoise(double Vds, double freq, double temp)
-        {
-            double cd, esat, DelClm, EffFreq, N0, Nl, Leff, Leffsq;
-            double T0 = 0.0, T1, T2, T3, T4, T5, T6, T7, T8, T9, Ssi;
-
-            cd = Math.Abs(this._cd);
-            Leff = Param.BSIM4leff - 2.0 * ModelParameters.Lintnoi;
-            Leffsq = Leff * Leff;
-            esat = 2.0 * this._vsattemp / this._ueff;
-            if (ModelParameters.Em.Value <= 0.0)
-                DelClm = 0.0; /* flicker noise modified -JX  */
-            else
-            {
-                T0 = ((((Vds - this._vdseff) / Param.BSIM4litl)
-                           + ModelParameters.Em) / esat);
-                DelClm = Param.BSIM4litl * Math.Log(Math.Max(T0, 1e-38));
-                if (DelClm < 0.0) DelClm = 0.0;  /* bugfix */
-            }
-            EffFreq = Math.Pow(freq, ModelParameters.Ef);
-            T1 = Constants.Charge * Constants.Charge * Constants.Boltzmann * cd * temp * this._ueff;
-            T2 = 1.0e10 * EffFreq * this._abulk * ModelTemperature.Coxe * Leffsq;
-            N0 = ModelTemperature.Coxe * this._vgsteff / Constants.Charge;
-            Nl = ModelTemperature.Coxe * this._vgsteff
-               * (1.0 - this._abovVgst2Vtm * this._vdseff) / Constants.Charge;
-
-            T3 = ModelParameters.OxideTrapDensityA
-               * Math.Log(Math.Max(((N0 + this._nstar) / (Nl + this._nstar)), 1e-38));
-            T4 = ModelParameters.OxideTrapDensityB * (N0 - Nl);
-            T5 = ModelParameters.OxideTrapDensityC * 0.5 * (N0 * N0 - Nl * Nl);
-
-            T6 = Constants.Boltzmann * temp * cd * cd;
-            T7 = 1.0e10 * EffFreq * Leffsq * Param.BSIM4weff * Parameters.Nf;
-            T8 = ModelParameters.OxideTrapDensityA + ModelParameters.OxideTrapDensityB * Nl
-               + ModelParameters.OxideTrapDensityC * Nl * Nl;
-            T9 = (Nl + this._nstar) * (Nl + this._nstar);
-            Ssi = T1 / T2 * (T3 + T4 + T5) + T6 / T7 * DelClm * T8 / T9;
-            return Ssi;
+            _rd.Compute(noise.Rd, temperature);
+            _rs.Compute(noise.Rs, temperature);
+            _rg?.Compute(noise.Rg, temperature);
+            _rbps?.Compute(noise.Rbps, temperature);
+            _rbpd?.Compute(noise.Rbpd, temperature);
+            _rbpb?.Compute(noise.Rbpb, temperature);
+            _rbsb?.Compute(noise.Rbsb, temperature);
+            _rbdb?.Compute(noise.Rbdb, temperature);
+            _id.Compute(noise.Channel, temperature);
+            _fl.Compute(GetFlickerNoise(frequency));
+            _nigs.Compute(noise.Igs);
+            _nigd.Compute(noise.Igd);
+            _nigb.Compute(noise.Igb);
         }
     }
 }

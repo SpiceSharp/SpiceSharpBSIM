@@ -207,7 +207,12 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
         }
 
         /// <inheritdoc />
-        void ITimeBehavior.InitializeStates()
+        void ITimeBehavior.InitializeStates() => InitializeStates();
+
+        /// <summary>
+        /// Initializes the states for a transient analysis from the operating point.
+        /// </summary>
+        protected virtual void InitializeStates()
         {
             if (_time.UseIc)
             {
@@ -224,7 +229,12 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
         }
 
         /// <inheritdoc />
-        void IBiasingBehavior.Load()
+        void IBiasingBehavior.Load() => Load();
+
+        /// <summary>
+        /// Loads the Y-matrix and right hand side vector.
+        /// </summary>
+        protected virtual void Load()
         {
             double SourceSatCurrent, DrainSatCurrent;
             double ag0, qgd, qgs, qgb, von, VgstNVt, ExpVgst;

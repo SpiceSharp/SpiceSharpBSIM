@@ -37,3 +37,25 @@ M1 d g s b nch W=2u L=0.5u
 - `wmin` and `wmax` are compared to the width of a single finger (`W/NF`) for BSIM4, like HSPICE. Use
   `UseBSIM4(widthPerFinger: false)` or `wnflag=0` on the transistor to compare them to the total width instead, which is the
   default for ngspice.
+
+## Transient noise
+
+All models support the `NoiseTransient` simulation of SpiceSharp, which adds random noise currents to a transient simulation:
+
+```csharp
+var tran = new NoiseTransient("tran", 1e-12, 1e-8, 10e9); // Timestep, stop time and maximum noise frequency
+tran.NoiseParameters.Seed = 1;
+foreach (int _ in tran.Run(ckt, Transient.ExportTransient))
+    Console.WriteLine($"{tran.Time} {tran.GetVoltage("out")}");
+```
+
+The noise sources use the same equations as the (small-signal) `Noise` simulation, evaluated at the operating point of the
+last timepoint. There are a few differences that are needed in the time domain:
+
+- The frequency exponent of flicker noise (`ef`) has to be between 0 and 2.
+- The induced gate noise of BSIM4 with `tnoimod=2` is correlated with the channel noise. Its density is the same as for the
+  small-signal simulation, but the phase shift only stays 90 degrees well below the transit frequency of the channel.
+- BSIM4 with `tnoimod=1` has a noise voltage in series with the source. It is limited to a tenth of the thermal voltage, and
+  the rest is added to the channel noise instead. This does not change the total noise of the drain current. BSIM4.5 and
+  BSIM4.6.0 to 4.6.3 do not need this limit.
+- Noise densities that are negative for some combinations of parameters are set to 0.

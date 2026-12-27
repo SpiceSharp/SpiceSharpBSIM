@@ -89,14 +89,8 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM1Behaviors
             double m = Parameters.Multiplier;
             _rd.Compute(DrainConductance * m, _temperature.Temperature);
             _rs.Compute(SourceConductance * m, _temperature.Temperature);
-            _id.Compute(2.0 / 3.0 * Math.Abs(Gm * m), _temperature.Temperature);
-            _flicker.Compute(ModelParameters.FNcoef * m *
-                 Math.Exp(ModelParameters.FNexp *
-                 Math.Log(Math.Max(Math.Abs(Cd), 1e-38))) /
-                 (_state.Point.Value.Frequency *
-                 (Parameters.Width - ModelParameters.DeltaW * 1e-6) *
-                 (Parameters.Length - ModelParameters.DeltaL * 1e-6) *
-                 ModelTemperature.Cox * ModelTemperature.Cox));
+            _id.Compute(GetChannelNoise(), _temperature.Temperature);
+            _flicker.Compute(GetFlickerNoise(_state.Point.Value.Frequency));
         }
     }
 }

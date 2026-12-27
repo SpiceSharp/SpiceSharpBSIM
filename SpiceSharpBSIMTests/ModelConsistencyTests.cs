@@ -18,7 +18,7 @@ namespace SpiceSharpBSIMTests;
 /// charge conservation, symmetry between drain and source, and simulations that can be repeated.
 /// </summary>
 [TestFixture]
-public class ModelConsistencyTests : Framework
+public partial class ModelConsistencyTests : Framework
 {
     // BSIM4.5 has one set of gate tunneling parameters for the source and the drain
     private static readonly string _bsim4v5Card = _bsim4Card.Replace("aigs=", "aigsd=").Replace("bigs=", "bigsd=").Replace("cigs=", "cigsd=")
