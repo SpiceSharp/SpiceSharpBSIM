@@ -25,11 +25,12 @@ public static class BSIM4Extensions
     /// </remarks>
     /// <param name="reader">The reader.</param>
     /// <param name="widthPerFinger">
-    /// If <c>true</c>, the width is divided by the number of fingers (nf) when comparing to wmin and wmax, like HSPICE.
-    /// If <c>false</c>, the total width is used, like ngspice. The wnflag parameter of a transistor has priority.
+    /// If <c>true</c>, the width is divided by the number of fingers (nf) when comparing to wmin and wmax. This is what
+    /// HSPICE does, and it is also the width that the BSIM4 equations use. If <c>false</c>, the total width is used, which
+    /// is the default for ngspice. The wnflag parameter of a transistor has priority.
     /// </param>
     /// <param name="levels">The levels. If none are specified, levels 14 and 54 are used.</param>
-    public static void UseBSIM4(this SpiceSharpReader reader, bool widthPerFinger = false, params int[] levels)
+    public static void UseBSIM4(this SpiceSharpReader reader, bool widthPerFinger = true, params int[] levels)
     {
         var models = reader.GetBSIMModelGenerator();
         foreach (int level in levels.Length > 0 ? levels : [14, 54])

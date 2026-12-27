@@ -33,6 +33,13 @@ public class BSIM4ParserTests : ParserFramework
     }
 
     [Test]
+    public void When_FingersByDefault_Expect_WidthPerFinger()
+    {
+        var result = Run(Netlist("level=14", "nf=10"), r => r.UseBSIM4()).Single();
+        Assert.That(result.Models["M1"], Is.EqualTo("mod.1"));
+    }
+
+    [Test]
     public void When_OlderVersion_Expect_BSIM4v7WithWarning()
     {
         var model = Read(Netlist("level=54 version=4.5"), r => r.UseBSIM4());

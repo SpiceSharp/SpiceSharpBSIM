@@ -31,5 +31,6 @@ M1 d g s b nch W=2u L=0.5u
 - If no model fits, then a model without suffix (`nch`) is used. If there isn't one either, the simulation throws an exception.
 - The model is chosen for each simulation, so `.STEP` with a parameter for the width or length works as expected.
   Sweeping the width or length of the transistor directly does not change the model.
-- `wmin` and `wmax` are compared to the total width. Use `UseBSIM4(widthPerFinger: true)` or `wnflag=1` on the transistor to
-  compare them to the width of a single finger (`W/NF`) instead.
+- `wmin` and `wmax` are compared to the width of a single finger (`W/NF`) for BSIM4, like HSPICE. Use
+  `UseBSIM4(widthPerFinger: false)` or `wnflag=0` on the transistor to compare them to the total width instead, which is the
+  default for ngspice.
