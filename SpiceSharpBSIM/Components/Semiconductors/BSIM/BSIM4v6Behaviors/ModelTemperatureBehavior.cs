@@ -89,6 +89,16 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
 
         /// <inheritdoc />
         public ModelParameters Parameters { get; }
+
+        /// <summary>
+        /// Gets whether the version of the model is one that this implementation supports.
+        /// </summary>
+        public bool IsSupportedVersion { get; private set; }
+
+        /// <summary>
+        /// Gets the version of the model. This is the latest version if the version is not supported.
+        /// </summary>
+        public Version IntVersion { get; private set; }
         public double DMCGeff { get; private set; }
         public double DMCIeff { get; private set; }
         public double DMDGeff { get; private set; }
@@ -150,9 +160,15 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
             if (!Parameters.Eot.Given)
                 Parameters.Eot = new GivenParameter<double>(15.0e-10, false);
 
+            if (!Parameters.Version.Given)
+                Parameters.Version = new GivenParameter<string>("4.6.5", false);
+            IsSupportedVersion = VersionHelper.TryParse(Parameters.Version.Value, out var version);
+            IntVersion = version;
+
             if (!Parameters.MobMod.Given)
                 Parameters.MobMod = new GivenParameter<int>(0, false);
-            else if ((Parameters.MobMod != 0) && (Parameters.MobMod != 1) && (Parameters.MobMod != 2) && (Parameters.MobMod != 3))
+            else if ((Parameters.MobMod != 0) && (Parameters.MobMod != 1) && (Parameters.MobMod != 2)
+                && (Parameters.MobMod != 3 || IntVersion < Version.BSIM4v46V462))
             {
                 Parameters.MobMod = new GivenParameter<int>(0, false);
                 SpiceSharpWarning.Warning(this, "Warning: mobMod has been set to its default value: 0.");
@@ -239,6 +255,31 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
             }
             if (!Parameters.MtrlMod.Given)
                 Parameters.MtrlMod = new GivenParameter<int>(0, false);
+            if (IntVersion < Version.BSIM4v46V461)
+            {
+                // The material model and the second model for Vgsteff,cv were added in BSIM4.6.1
+                if (Parameters.MtrlMod != 0)
+                {
+                    Parameters.MtrlMod = new GivenParameter<int>(0, false);
+                    SpiceSharpWarning.Warning(this, "Warning: mtrlMod is not supported before BSIM4.6.1. It has been set to 0.");
+                }
+                if (Parameters.CvchargeMod != 0)
+                {
+                    Parameters.CvchargeMod = new GivenParameter<int>(0, false);
+                    SpiceSharpWarning.Warning(this, "Warning: cvchargeMod is not supported before BSIM4.6.1. It has been set to 0.");
+                }
+                if (Parameters.Ados != 1.0 || Parameters.Bdos != 1.0)
+                {
+                    Parameters.Ados = new GivenParameter<double>(1.0, false);
+                    Parameters.Bdos = new GivenParameter<double>(1.0, false);
+                    SpiceSharpWarning.Warning(this, "Warning: ados and bdos are not supported before BSIM4.6.1. They have been set to 1.");
+                }
+            }
+            if (IntVersion < Version.BSIM4v46V462 && Parameters.Jtweff != 0.0)
+            {
+                Parameters.Jtweff = new GivenParameter<double>(0.0, false);
+                SpiceSharpWarning.Warning(this, "Warning: jtweff is not supported before BSIM4.6.2. It has been set to 0.");
+            }
             if (!Parameters.IgcMod.Given)
                 Parameters.IgcMod = new GivenParameter<int>(0, false);
             else if ((Parameters.IgcMod != 0) && (Parameters.IgcMod != 1)
@@ -257,13 +298,11 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
             if (!Parameters.TempMod.Given)
                 Parameters.TempMod = new GivenParameter<int>(0, false);
             else if ((Parameters.TempMod != 0) && (Parameters.TempMod != 1)
-                      && (Parameters.TempMod != 2) && (Parameters.TempMod != 3))
+                      && (Parameters.TempMod != 2) && (Parameters.TempMod != 3 || IntVersion < Version.BSIM4v46V464))
             {
                 Parameters.TempMod = new GivenParameter<int>(0, false);
                 SpiceSharpWarning.Warning(this, "Warning: tempMod has been set to its default value: 0.");
             }
-            if (!Parameters.Version.Given)
-                Parameters.Version = new GivenParameter<string>("4.6.5", false);
             if (!Parameters.Vddeot.Given)
                 Parameters.Vddeot = new GivenParameter<double>((Parameters.Type > 0) ? 1.5 : -1.5, false);
             if (!Parameters.Toxp.Given)
@@ -819,12 +858,12 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
                 }
             }
             T0 = Parameters.Tcjsw * delTemp;
-            if (Parameters.SunitLengthSidewallJctCap < 0.0)/*4.6.2*/
+            if (IntVersion >= Version.BSIM4v46V462 && Parameters.SunitLengthSidewallJctCap < 0.0)
             {
                 Parameters.SunitLengthSidewallJctCap = new GivenParameter<double>(0.0, Parameters.SunitLengthSidewallJctCap.Given);
                 SpiceSharpWarning.Warning(this, "CJSWS is negative. Cjsws is clamped to zero.");
             }
-            if (Parameters.DunitLengthSidewallJctCap < 0.0)
+            if (IntVersion >= Version.BSIM4v46V462 && Parameters.DunitLengthSidewallJctCap < 0.0)
             {
                 Parameters.DunitLengthSidewallJctCap = new GivenParameter<double>(0.0, Parameters.DunitLengthSidewallJctCap.Given);
                 SpiceSharpWarning.Warning(this, "CJSWD is negative. Cjswd is clamped to zero.");
@@ -913,58 +952,63 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
             } /* End of junction capacitance */
 
 
+            // Unsupported values are replaced by 0 since BSIM4.6.2, and by the default value before
+            bool resetToZero = IntVersion >= Version.BSIM4v46V462;
+            double defaultIjth = resetToZero ? 0.0 : 0.1;
+            double defaultXjbv = resetToZero ? 0.0 : 1.0;
+            double defaultBv = resetToZero ? 0.0 : 10.0;
             if (Parameters.Ijthdfwd <= 0.0)
             {
-                Parameters.Ijthdfwd = new GivenParameter<double>(0.0, Parameters.Ijthdfwd.Given);
+                Parameters.Ijthdfwd = new GivenParameter<double>(defaultIjth, Parameters.Ijthdfwd.Given);
                 SpiceSharpWarning.Warning(this, "Ijthdfwd reset to {0:g}.".FormatString(Parameters.Ijthdfwd));
             }
             if (Parameters.Ijthsfwd <= 0.0)
             {
-                Parameters.Ijthsfwd = new GivenParameter<double>(0.0, Parameters.Ijthsfwd.Given);
+                Parameters.Ijthsfwd = new GivenParameter<double>(defaultIjth, Parameters.Ijthsfwd.Given);
                 SpiceSharpWarning.Warning(this, "Ijthsfwd reset to {0:g}.".FormatString(Parameters.Ijthsfwd));
             }
             if (Parameters.Ijthdrev <= 0.0)
             {
-                Parameters.Ijthdrev = new GivenParameter<double>(0.0, Parameters.Ijthdrev.Given);
+                Parameters.Ijthdrev = new GivenParameter<double>(defaultIjth, Parameters.Ijthdrev.Given);
                 SpiceSharpWarning.Warning(this, "Ijthdrev reset to {0:g}.".FormatString(Parameters.Ijthdrev));
             }
             if (Parameters.Ijthsrev <= 0.0)
             {
-                Parameters.Ijthsrev = new GivenParameter<double>(0.0, Parameters.Ijthsrev.Given);
+                Parameters.Ijthsrev = new GivenParameter<double>(defaultIjth, Parameters.Ijthsrev.Given);
                 SpiceSharpWarning.Warning(this, "Ijthsrev reset to {0:g}.".FormatString(Parameters.Ijthsrev));
             }
 
             if ((Parameters.Xjbvd <= 0.0) && (Parameters.DioMod == 2))
             {
-                Parameters.Xjbvd = new GivenParameter<double>(0.0, Parameters.Xjbvd.Given);
+                Parameters.Xjbvd = new GivenParameter<double>(defaultXjbv, Parameters.Xjbvd.Given);
                 SpiceSharpWarning.Warning(this, "Xjbvd reset to {0:g}.".FormatString(Parameters.Xjbvd));
             }
             else if ((Parameters.Xjbvd < 0.0) && (Parameters.DioMod == 0))
             {
-                Parameters.Xjbvd = new GivenParameter<double>(0.0, Parameters.Xjbvd.Given);
+                Parameters.Xjbvd = new GivenParameter<double>(defaultXjbv, Parameters.Xjbvd.Given);
                 SpiceSharpWarning.Warning(this, "Xjbvd reset to {0:g}.".FormatString(Parameters.Xjbvd));
             }
 
-            if (Parameters.Bvd <= 0.0)   /*4.6.2*/
+            if (Parameters.Bvd <= 0.0)
             {
-                Parameters.Bvd = new GivenParameter<double>(0.0, Parameters.Bvd.Given);
+                Parameters.Bvd = new GivenParameter<double>(defaultBv, Parameters.Bvd.Given);
                 SpiceSharpWarning.Warning(this, "BVD reset to {0:g}.".FormatString(Parameters.Bvd));
             }
 
             if ((Parameters.Xjbvs <= 0.0) && (Parameters.DioMod == 2))
             {
-                Parameters.Xjbvs = new GivenParameter<double>(0.0, Parameters.Xjbvs.Given);
+                Parameters.Xjbvs = new GivenParameter<double>(defaultXjbv, Parameters.Xjbvs.Given);
                 SpiceSharpWarning.Warning(this, "Xjbvs reset to {0:g}.".FormatString(Parameters.Xjbvs));
             }
             else if ((Parameters.Xjbvs < 0.0) && (Parameters.DioMod == 0))
             {
-                Parameters.Xjbvs = new GivenParameter<double>(0.0, Parameters.Xjbvs.Given);
+                Parameters.Xjbvs = new GivenParameter<double>(defaultXjbv, Parameters.Xjbvs.Given);
                 SpiceSharpWarning.Warning(this, "Xjbvs reset to {0:g}.".FormatString(Parameters.Xjbvs));
             }
 
             if (Parameters.Bvs <= 0.0)
             {
-                Parameters.Bvs = new GivenParameter<double>(0.0, Parameters.Bvs.Given);
+                Parameters.Bvs = new GivenParameter<double>(defaultBv, Parameters.Bvs.Given);
                 SpiceSharpWarning.Warning(this, "BVS reset to {0:g}.".FormatString(Parameters.Bvs));
             }
 

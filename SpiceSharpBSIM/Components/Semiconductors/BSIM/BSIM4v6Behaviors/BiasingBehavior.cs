@@ -391,7 +391,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
             double Ccen, Coxeff, dCoxeff_dVd, dCoxeff_dVg, dCoxeff_dVb;
             double Denomi, dDenomi_dVg, dDenomi_dVd, dDenomi_dVb;
             double ueff, dueff_dVg, dueff_dVd, dueff_dVb;
-            double Esat, Vdsat;
+            double Esat, dEsat_dVg, dEsat_dVd, dEsat_dVb, Vdsat;
             double EsatL, dEsatL_dVg, dEsatL_dVd, dEsatL_dVb;
             double dVdsat_dVg, dVdsat_dVb, dVdsat_dVd, Vasat, dAlphaz_dVg, dAlphaz_dVb;
             double dVasat_dVg, dVasat_dVb, dVasat_dVd, Va, dVa_dVd, dVa_dVg, dVa_dVb;
@@ -676,7 +676,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
             Nvtms = ModelTemperature.Vtm * ModelParameters.SjctEmissionCoeff;
             if ((this._aseff <= 0.0) && (this._pseff <= 0.0))
             {
-                SourceSatCurrent = 0.0;
+                SourceSatCurrent = ModelTemperature.IntVersion >= Version.BSIM4v46V465 ? 0.0 : 1.0e-14;
             }
             else
             {
@@ -791,7 +791,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
             Nvtmd = ModelTemperature.Vtm * ModelParameters.DjctEmissionCoeff;
             if ((this._adeff <= 0.0) && (this._pdeff <= 0.0))
             {
-                DrainSatCurrent = 0.0;
+                DrainSatCurrent = ModelTemperature.IntVersion >= Version.BSIM4v46V465 ? 0.0 : 1.0e-14;
             }
             else
             {
@@ -1396,7 +1396,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
                 dRds_dVb = T4 * dT3_dVb;
 
                 if (Rds > 0.0)
-                    this._grdsw = 1.0 / Rds * Parameters.Nf; /*4.6.2*/
+                    this._grdsw = ModelTemperature.IntVersion >= Version.BSIM4v46V462 ? 1.0 / Rds * Parameters.Nf : 1.0 / Rds;
                 else
                     this._grdsw = 0.0;
             }
@@ -1585,6 +1585,9 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
             dEsatL_dVg = T0 * dueff_dVg;
             dEsatL_dVd = T0 * dueff_dVd;
             dEsatL_dVb = T0 * dueff_dVb;
+            dEsat_dVg = dEsatL_dVg / Leff;
+            dEsat_dVd = dEsatL_dVd / Leff;
+            dEsat_dVb = dEsatL_dVb / Leff;
 
             /* Sqrt() */
             a1 = Param.BSIM4a1;
@@ -1766,7 +1769,13 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
                 dEsatL_dVb *= T10;
                 dEsatL_dVb += EsatL * dT10_dVb;
                 EsatL *= T10;
-                Esat = EsatL / Leff;  /* bugfix by Wenwei Yang (4.6.4) */
+                if (ModelTemperature.IntVersion >= Version.BSIM4v46V464)
+                {
+                    Esat = EsatL / Leff;  /* bugfix by Wenwei Yang (4.6.4) */
+                    dEsat_dVg = dEsatL_dVg / Leff;
+                    dEsat_dVd = dEsatL_dVd / Leff;
+                    dEsat_dVb = dEsatL_dVb / Leff;
+                }
                 this._esatL = EsatL;
             }
 
@@ -1899,9 +1908,9 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
 
                 T2 = Vdsat / Esat;
                 T1 = Leff + T2;
-                dT1_dVg = (dVdsat_dVg - T2 * dEsatL_dVg / Leff) / Esat;
-                dT1_dVd = (dVdsat_dVd - T2 * dEsatL_dVd / Leff) / Esat;
-                dT1_dVb = (dVdsat_dVb - T2 * dEsatL_dVb / Leff) / Esat;
+                dT1_dVg = (dVdsat_dVg - T2 * dEsat_dVg) / Esat;
+                dT1_dVd = (dVdsat_dVd - T2 * dEsat_dVd) / Esat;
+                dT1_dVb = (dVdsat_dVb - T2 * dEsat_dVb) / Esat;
 
                 Cclm = FP * PvagTerm * T0 * T1 / (Param.BSIM4pclm * Param.BSIM4litl);
                 dCclm_dVg = Cclm * (dFP_dVg / FP + dPvagTerm_dVg / PvagTerm
@@ -2011,6 +2020,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
             }
 
             /* Calculate VASCBE */
+            // Older versions only check pscbe2, but then a negative pscbe1 divides by zero for Vds=0
             if ((Param.BSIM4pscbe2 > 0.0) && (Param.BSIM4pscbe1 >= 0.0)) /*4.6.2*/
             {
                 if (diffVds > Param.BSIM4pscbe1 * Param.BSIM4litl

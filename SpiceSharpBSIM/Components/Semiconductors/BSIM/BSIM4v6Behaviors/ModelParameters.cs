@@ -74,6 +74,9 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
         [ParameterName("binunit"), ParameterInfo("Bin  unit  selector")]
         private GivenParameter<int> _binUnit = new GivenParameter<int>(1, false);
 
+        /// <summary>
+        /// Gets or sets the version. The versions 4.6.0 to 4.6.5 are supported, and 4.6.5 is used by default.
+        /// </summary>
         [ParameterName("version"), ParameterInfo("parameter for model version")]
         private GivenParameter<string> _version = new GivenParameter<string>();
 

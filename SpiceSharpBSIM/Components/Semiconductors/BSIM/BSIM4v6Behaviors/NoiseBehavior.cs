@@ -246,10 +246,13 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
                            * ModelParameters.Tnoia * Param.BSIM4leff);
                 npart_theta = ModelParameters.Rnoib * (1.0 + T5
                             * ModelParameters.Tnoib * Param.BSIM4leff);
-                if (npart_theta > 0.9)
-                    npart_theta = 0.9;
-                if (npart_theta > 0.9 * npart_beta)
-                    npart_theta = 0.9 * npart_beta; //4.6.2
+                if (ModelTemperature.IntVersion >= Version.BSIM4v46V462)
+                {
+                    if (npart_theta > 0.9)
+                        npart_theta = 0.9;
+                    if (npart_theta > 0.9 * npart_beta)
+                        npart_theta = 0.9 * npart_beta;
+                }
 
                 if (ModelParameters.RdsMod == 0)
                 {
@@ -262,12 +265,17 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
                     gdpr = this._gdtot;
                 }
 
+                // BSIM4.6.4 replaced a division by a multiplication
                 if (this._vds >= 0.0)
-                    gspr = gspr * (1.0 + npart_theta * npart_theta * gspr
-                         / this._idovVds);
+                {
+                    T0 = 1.0 + npart_theta * npart_theta * gspr / this._idovVds;
+                    gspr = ModelTemperature.IntVersion >= Version.BSIM4v46V464 ? gspr * T0 : gspr / T0;
+                }
                 else
-                    gdpr = gdpr * (1.0 + npart_theta * npart_theta * gdpr
-                         / this._idovVds);
+                {
+                    T0 = 1.0 + npart_theta * npart_theta * gdpr / this._idovVds;
+                    gdpr = ModelTemperature.IntVersion >= Version.BSIM4v46V464 ? gdpr * T0 : gdpr / T0;
+                }
             }
 
             _rd.Compute(gdpr * m, _temperature.Temperature);

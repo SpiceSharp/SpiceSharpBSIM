@@ -233,7 +233,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
             double kvsat, wlod, sceff, Wdrn;
             double V0, lt1, ltw, Theta0, Delt_vth, Vth_NarrowW, Lpe_Vb, Vth;
             double n, n0, Vgsteff, Vgs_eff, niter, toxpf, toxpi, Tcen, toxe, epsrox, vddeot;
-            double vtfbphi2eot, phieot, TempRatioeot, Vtm0eot, Vtmeot, vbieot;
+            double vtfbphi2eot, phieot, TempRatioeot, Vtm0eot, Vtmeot, vbieot, leffeot, weffeot;
 
             TRatio = ModelTemperature.TRatio;
             delTemp = ModelTemperature.DelTemp;
@@ -988,6 +988,14 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
                     Param.BSIM4rdswmin = ModelParameters.Rdswmin * T10 * Parameters.Nf / PowWeffWr;
                 }
 
+                if (ModelParameters.MobMod.Value == 3 && ModelTemperature.IntVersion < Version.BSIM4v46V464)
+                {
+                    // The temperature dependence is applied a second time before BSIM4.6.4
+                    Param.BSIM4ua = Param.BSIM4ua * Math.Pow(TRatio, Param.BSIM4ua1);
+                    Param.BSIM4uc = Param.BSIM4uc * Math.Pow(TRatio, Param.BSIM4uc1);
+                    Param.BSIM4ud = Param.BSIM4ud * Math.Pow(TRatio, Param.BSIM4ud1);
+                }
+
                 if (T1 < 0.0)
                 {
                     T1 = 0.0;
@@ -1067,7 +1075,13 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
                 Param.BSIM4sqrtXdep0 = Math.Sqrt(Param.BSIM4Xdep0);
 
                 if (ModelParameters.MtrlMod.Value == 0)
-                    Param.BSIM4litl = Math.Sqrt(3.0 * 3.9 / epsrox * Param.BSIM4xj * toxe);
+                {
+                    // The dielectric constant of the oxide is only included since BSIM4.6.3
+                    if (ModelTemperature.IntVersion >= Version.BSIM4v46V463)
+                        Param.BSIM4litl = Math.Sqrt(3.0 * 3.9 / epsrox * Param.BSIM4xj * toxe);
+                    else
+                        Param.BSIM4litl = Math.Sqrt(3.0 * Param.BSIM4xj * toxe);
+                }
                 else
                     Param.BSIM4litl = Math.Sqrt(ModelParameters.Epsrsub / epsrox * Param.BSIM4xj * toxe);
 
@@ -1354,7 +1368,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
                         n0 = (1.0 + 3.0 * tmp3) * T0;
                     }
 
-                    T0 = n0 * ModelTemperature.Vtm;
+                    T0 = n0 * ModelTemperature.Vtm; /* not initialized in the code of BSIM4.6.2 and BSIM4.6.3 */
                     T1 = Param.BSIM4voffcbn;
                     T2 = T1 / T0;
                     if (T2 < -EXP_THRESHOLD)
@@ -1456,27 +1470,29 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
                     }
                 }
 
-                if (Parameters.Sca < 0.0)
+                if (ModelTemperature.IntVersion >= Version.BSIM4v46V462)
                 {
-                    SpiceSharpWarning.Warning(this, "Warning: SCA = {0:g} is negative. Set to 0.0.".FormatString(Parameters.Sca));
-                    Parameters.Sca = new GivenParameter<double>(0.0, Parameters.Sca.Given);
+                    if (Parameters.Sca < 0.0)
+                    {
+                        SpiceSharpWarning.Warning(this, "Warning: SCA = {0:g} is negative. Set to 0.0.".FormatString(Parameters.Sca));
+                        Parameters.Sca = new GivenParameter<double>(0.0, Parameters.Sca.Given);
+                    }
+                    if (Parameters.Scb < 0.0)
+                    {
+                        SpiceSharpWarning.Warning(this, "Warning: SCB = {0:g} is negative. Set to 0.0.".FormatString(Parameters.Scb));
+                        Parameters.Scb = new GivenParameter<double>(0.0, Parameters.Scb.Given);
+                    }
+                    if (Parameters.Scc < 0.0)
+                    {
+                        SpiceSharpWarning.Warning(this, "Warning: SCC = {0:g} is negative. Set to 0.0.".FormatString(Parameters.Scc));
+                        Parameters.Scc = new GivenParameter<double>(0.0, Parameters.Scc.Given);
+                    }
+                    if (Parameters.Sc < 0.0)
+                    {
+                        SpiceSharpWarning.Warning(this, "Warning: SC = {0:g} is negative. Set to 0.0.".FormatString(Parameters.Sc));
+                        Parameters.Sc = new GivenParameter<double>(0.0, Parameters.Sc.Given);
+                    }
                 }
-                if (Parameters.Scb < 0.0)
-                {
-                    SpiceSharpWarning.Warning(this, "Warning: SCB = {0:g} is negative. Set to 0.0.".FormatString(Parameters.Scb));
-                    Parameters.Scb = new GivenParameter<double>(0.0, Parameters.Scb.Given);
-                }
-                if (Parameters.Scc < 0.0)
-                {
-                    SpiceSharpWarning.Warning(this, "Warning: SCC = {0:g} is negative. Set to 0.0.".FormatString(Parameters.Scc));
-                    Parameters.Scc = new GivenParameter<double>(0.0, Parameters.Scc.Given);
-                }
-                if (Parameters.Sc < 0.0)
-                {
-                    SpiceSharpWarning.Warning(this, "Warning: SC = {0:g} is negative. Set to 0.0.".FormatString(Parameters.Sc));
-                    Parameters.Sc = new GivenParameter<double>(0.0, Parameters.Sc.Given);
-                }
-                /*4.6.2*/
                 sceff = Parameters.Sca + ModelParameters.Web * Parameters.Scb
                       + ModelParameters.Wec * Parameters.Scc;
                 this._vth0 += Param.BSIM4kvth0we * sceff;
@@ -1676,11 +1692,14 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
             DMCIeff = ModelParameters.Dmci;
             DMDGeff = ModelParameters.Dmdg - ModelParameters.Dmcgt;
 
+            // Negative perimeters are set to zero since BSIM4.6.2, and negative areas since BSIM4.6.5
+            bool limitPerimeter = ModelTemperature.IntVersion >= Version.BSIM4v46V462;
+            bool limitArea = ModelTemperature.IntVersion >= Version.BSIM4v46V465;
             if (Parameters.SourcePerimeter.Given)
             {   /* given */
-                if (Parameters.SourcePerimeter == 0.0)
+                if (limitPerimeter && Parameters.SourcePerimeter == 0.0)
                     this._pseff = 0.0;
-                else if (Parameters.SourcePerimeter < 0.0)
+                else if (limitPerimeter && Parameters.SourcePerimeter < 0.0)
                 {
                     SpiceSharpWarning.Warning(this, "Warning: Source Perimeter is specified as negative, it is set to zero.");
                     this._pseff = 0.0;
@@ -1699,16 +1718,16 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
                                   Param.BSIM4weffCJ, DMCGeff, DMCIeff, DMDGeff,
                                   out this._pseff, out dumPd, out dumAs, out dumAd);
 
-            if (this._pseff < 0.0)
-            { /* 4.6.5 */
+            if (limitPerimeter && this._pseff < 0.0)
+            {
                 this._pseff = 0.0;
                 SpiceSharpWarning.Warning(this, "Warning: Pseff is negative, it is set to zero.");
             }
             if (Parameters.DrainPerimeter.Given)
             {   /* given */
-                if (Parameters.DrainPerimeter == 0.0)
+                if (limitPerimeter && Parameters.DrainPerimeter == 0.0)
                     this._pdeff = 0.0;
-                else if (Parameters.DrainPerimeter < 0.0)
+                else if (limitPerimeter && Parameters.DrainPerimeter < 0.0)
                 {
                     SpiceSharpWarning.Warning(this, "Warning: Drain Perimeter is specified as negative, it is set to zero.");
                     this._pdeff = 0.0;
@@ -1727,9 +1746,9 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
                   Param.BSIM4weffCJ, DMCGeff, DMCIeff, DMDGeff,
                                   out dumPs, out (this._pdeff), out dumAs, out dumAd);
 
-            if (this._pdeff < 0.0)
+            if (limitPerimeter && this._pdeff < 0.0)
             {
-                this._pdeff = 0.0; /* 4.6.5 */
+                this._pdeff = 0.0;
                 SpiceSharpWarning.Warning(this, "Warning: Pdeff is negative, it is set to zero.");
             }
             if (Parameters.SourceArea.Given)
@@ -1738,9 +1757,9 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
                 BSIM4PAeffGeo(Parameters.Nf, Parameters.GeoMod, Parameters.Min,
                                   Param.BSIM4weffCJ, DMCGeff, DMCIeff, DMDGeff,
                                   out dumPs, out dumPd, out (this._aseff), out dumAd);
-            if (this._aseff < 0.0)
+            if (limitArea && this._aseff < 0.0)
             {
-                this._aseff = 0.0; /* 4.6.5 */
+                this._aseff = 0.0;
                 SpiceSharpWarning.Warning(this, "Warning: Aseff is negative, it is set to zero.");
             }
             if (Parameters.DrainArea.Given)
@@ -1749,9 +1768,9 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
                 BSIM4PAeffGeo(Parameters.Nf, Parameters.GeoMod, Parameters.Min,
                                   Param.BSIM4weffCJ, DMCGeff, DMCIeff, DMDGeff,
                                   out dumPs, out dumPd, out dumAs, out (this._adeff));
-            if (this._adeff < 0.0)
+            if (limitArea && this._adeff < 0.0)
             {
-                this._adeff = 0.0; /* 4.6.5 */
+                this._adeff = 0.0;
                 SpiceSharpWarning.Warning(this, "Warning: Adeff is negative, it is set to zero.");
             }
 
@@ -1830,7 +1849,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
             Nvtms = ModelTemperature.Vtm * ModelParameters.SjctEmissionCoeff;
             if ((this._aseff <= 0.0) && (this._pseff <= 0.0))
             {
-                SourceSatCurrent = 0.0; /* 4.6.5 */
+                SourceSatCurrent = ModelTemperature.IntVersion >= Version.BSIM4v46V465 ? 0.0 : 1.0e-14;
             }
             else
             {
@@ -1897,7 +1916,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
             Nvtmd = ModelTemperature.Vtm * ModelParameters.DjctEmissionCoeff;
             if ((this._adeff <= 0.0) && (this._pdeff <= 0.0))
             {
-                DrainSatCurrent = 0.0; /* 4.6.5 */
+                DrainSatCurrent = ModelTemperature.IntVersion >= Version.BSIM4v46V465 ? 0.0 : 1.0e-14;
             }
             else
             {
@@ -2005,12 +2024,29 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
             {
                 /* Calculate TOXP from EOT */
                 /* Calculate Vgs_eff @ Vgs = VDD with Poly Depletion Effect */
-                Vtm0eot = KboQ * ModelParameters.Tempeot;
-                Vtmeot = Vtm0eot;
-                vbieot = Vtm0eot * Math.Log(Param.BSIM4nsd
-                               * Param.BSIM4ndep / (ni * ni));
-                phieot = Vtm0eot * Math.Log(Param.BSIM4ndep / ni)
-                               + Param.BSIM4phin + 0.4;
+                if (ModelTemperature.IntVersion >= Version.BSIM4v46V462)
+                {
+                    leffeot = ModelParameters.Leffeot;
+                    weffeot = ModelParameters.Weffeot;
+                    TempRatioeot = ModelParameters.Tempeot / ModelParameters.Tnom - 1.0;
+                    Vtm0eot = KboQ * ModelParameters.Tempeot;
+                    Vtmeot = Vtm0eot;
+                    vbieot = Vtm0eot * Math.Log(Param.BSIM4nsd
+                                   * Param.BSIM4ndep / (ni * ni));
+                    phieot = Vtm0eot * Math.Log(Param.BSIM4ndep / ni)
+                                   + Param.BSIM4phin + 0.4;
+                }
+                else
+                {
+                    // BSIM4.6.1 uses the size and temperature of the transistor
+                    leffeot = Param.BSIM4leff;
+                    weffeot = Param.BSIM4weff;
+                    TempRatioeot = TRatio - 1.0;
+                    Vtm0eot = Vtm0;
+                    Vtmeot = ModelTemperature.Vtm;
+                    vbieot = Param.BSIM4vbi;
+                    phieot = Param.BSIM4phi;
+                }
                 tmp2 = this._vfb + phieot;
                 vddeot = ModelParameters.Type * ModelParameters.Vddeot;
                 T0 = ModelParameters.Epsrgate * EPS0;
@@ -2036,7 +2072,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
                 V0 = vbieot - phieot;
                 lt1 = ModelTemperature.Factor1 * Param.BSIM4sqrtXdep0;
                 ltw = lt1;
-                T0 = Param.BSIM4dvt1 * ModelParameters.Leffeot / lt1;
+                T0 = Param.BSIM4dvt1 * leffeot / lt1;
                 if (T0 < EXP_THRESHOLD)
                 {
                     T1 = Math.Exp(T0);
@@ -2048,7 +2084,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
                 else
                     Theta0 = 1.0 / (MAX_EXP - 2.0);
                 Delt_vth = Param.BSIM4dvt0 * Theta0 * V0;
-                T0 = Param.BSIM4dvt1w * ModelParameters.Weffeot * ModelParameters.Leffeot / ltw;
+                T0 = Param.BSIM4dvt1w * weffeot * leffeot / ltw;
                 if (T0 < EXP_THRESHOLD)
                 {
                     T1 = Math.Exp(T0);
@@ -2060,13 +2096,12 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
                 else
                     T5 = 1.0 / (MAX_EXP - 2.0); /* 3.0 * MIN_EXP omitted */
                 T2 = Param.BSIM4dvt0w * T5 * V0;
-                TempRatioeot = ModelParameters.Tempeot / ModelParameters.Tnom - 1.0;
-                T0 = Math.Sqrt(1.0 + Param.BSIM4lpe0 / ModelParameters.Leffeot);
+                T0 = Math.Sqrt(1.0 + Param.BSIM4lpe0 / leffeot);
                 T1 = Param.BSIM4k1ox * (T0 - 1.0) * Math.Sqrt(phieot)
-                  + (Param.BSIM4kt1 + Param.BSIM4kt1l / ModelParameters.Leffeot) * TempRatioeot;
+                  + (Param.BSIM4kt1 + Param.BSIM4kt1l / leffeot) * TempRatioeot;
                 Vth_NarrowW = toxe * phieot
-                  / (ModelParameters.Weffeot + Param.BSIM4w0);
-                Lpe_Vb = Math.Sqrt(1.0 + Param.BSIM4lpeb / ModelParameters.Leffeot);
+                  / (weffeot + Param.BSIM4w0);
+                Lpe_Vb = Math.Sqrt(1.0 + Param.BSIM4lpeb / leffeot);
                 Vth = ModelParameters.Type * this._vth0 +
                   (Param.BSIM4k1ox - Param.BSIM4k1) * Math.Sqrt(phieot) * Lpe_Vb
                   - Delt_vth - T2 + Param.BSIM4k3 * Vth_NarrowW + T1;
@@ -2087,11 +2122,11 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
                 /* Vth correction for Pocket implant */
                 if (Param.BSIM4dvtp0 > 0.0)
                 {
-                    T3 = ModelParameters.Leffeot + Param.BSIM4dvtp0 * 2.0;
+                    T3 = leffeot + Param.BSIM4dvtp0 * 2.0;
                     if (ModelParameters.TempMod < 2)
-                        T4 = Vtmeot * Math.Log(ModelParameters.Leffeot / T3);
+                        T4 = Vtmeot * Math.Log(leffeot / T3);
                     else
-                        T4 = Vtm0eot * Math.Log(ModelParameters.Leffeot / T3);
+                        T4 = Vtm0eot * Math.Log(leffeot / T3);
                     Vth -= n * T4;
                 }
                 Vgsteff = Vgs_eff - Vth;
@@ -2104,7 +2139,8 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
                 vtfbphi2eot = 4.0 * T3;
                 if (vtfbphi2eot < 0.0)
                     vtfbphi2eot = 0.0;
-
+                if (ModelTemperature.IntVersion < Version.BSIM4v46V462)
+                    vtfbphi2eot = this._vtfbphi2;
 
                 niter = 0;
                 toxpf = toxe;
@@ -2129,7 +2165,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
 
             if (BSIM4checkModel())
             {
-                throw new SpiceSharpException("Detected errors during BSIM4.6.5 parameter checking for model {0} of device instance {1}".FormatString(ModelTemperature.Name, Name));
+                throw new SpiceSharpException("Detected errors during BSIM4.6 parameter checking for model {0} of device instance {1}".FormatString(ModelTemperature.Name, Name));
             }
 
             /* End of temperature */
@@ -2159,11 +2195,11 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
             List<string> words = new List<string>();
             int Fatal_Flag = 0;
 
-            if (ModelParameters.Version != "4.6.5" && ModelParameters.Version != "4.65" && ModelParameters.Version != "4.6")
+            if (!ModelTemperature.IsSupportedVersion)
             {
-                SpiceSharpWarning.Warning(this, "Warning: This model supports BSIM4 version 4.6.5");
+                SpiceSharpWarning.Warning(this, "Warning: This model supports BSIM4 version 4.6");
                 SpiceSharpWarning.Warning(this, "You specified a wrong version number. Working now with BSIM4.6.5");
-                words.Add("Warning: This model supports BSIM4 version 4.6.5");
+                words.Add("Warning: This model supports BSIM4 version 4.6");
                 words.Add("You specified a wrong version number. Working now with BSIM4.6.5.");
             }
 
@@ -2739,12 +2775,14 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
             }
 
             /* Check capacitance parameters */
-            if (Param.BSIM4noff < 0.1)
+            // BSIM4.6.1 does not check these two
+            bool checkOffset = ModelTemperature.IntVersion != Version.BSIM4v46V461;
+            if (checkOffset && Param.BSIM4noff < 0.1)
             {
                 words.Add("Warning: Noff = {0:g} is too small.".FormatString(Param.BSIM4noff));
             }
 
-            if (Param.BSIM4voffcv < -0.5)
+            if (checkOffset && Param.BSIM4voffcv < -0.5)
             {
                 words.Add("Warning: Voffcv = {0:g} is too small.".FormatString(Param.BSIM4voffcv));
             }
@@ -2889,25 +2927,22 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4v6Behaviors
                     words.Add("Warning: SCREF = {0:g} is not positive. Set to 1e-6.".FormatString(ModelParameters.Scref));
                     ModelParameters.Scref = new GivenParameter<double>(1e-6, ModelParameters.Scref.Given);
                 }
+                // These are only negative before BSIM4.6.2, which still uses the negative values
                 if (Parameters.Sca < 0.0)
                 {
-                    words.Add("Warning: SCA = {0:g} is negative. Set to 0.0.".FormatString(Parameters.Sca));
-                    Parameters.Sca = new GivenParameter<double>(0.0, Parameters.Sca.Given);
+                    words.Add("Warning: SCA = {0:g} is negative.".FormatString(Parameters.Sca));
                 }
                 if (Parameters.Scb < 0.0)
                 {
-                    words.Add("Warning: SCB = {0:g} is negative. Set to 0.0.".FormatString(Parameters.Scb));
-                    Parameters.Scb = new GivenParameter<double>(0.0, Parameters.Scb.Given);
+                    words.Add("Warning: SCB = {0:g} is negative.".FormatString(Parameters.Scb));
                 }
                 if (Parameters.Scc < 0.0)
                 {
-                    words.Add("Warning: SCC = {0:g} is negative. Set to 0.0.".FormatString(Parameters.Scc));
-                    Parameters.Scc = new GivenParameter<double>(0.0, Parameters.Scc.Given);
+                    words.Add("Warning: SCC = {0:g} is negative.".FormatString(Parameters.Scc));
                 }
                 if (Parameters.Sc < 0.0)
                 {
-                    words.Add("Warning: SC = {0:g} is negative. Set to 0.0.".FormatString(Parameters.Sc));
-                    Parameters.Sc = new GivenParameter<double>(0.0, Parameters.Sc.Given);
+                    words.Add("Warning: SC = {0:g} is negative.".FormatString(Parameters.Sc));
                 }
             }
 

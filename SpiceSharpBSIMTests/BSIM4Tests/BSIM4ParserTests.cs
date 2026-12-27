@@ -27,6 +27,8 @@ public class BSIM4ParserTests : ParserFramework
     [TestCase("level=14 version=4.7", typeof(BSIM4v7Model))]
     [TestCase("level=14 version=4.6", typeof(BSIM4v6Model))]
     [TestCase("level=54 version=4.6.5", typeof(BSIM4v6Model))]
+    [TestCase("level=54 version=4.6.0", typeof(BSIM4v6Model))]
+    [TestCase("level=54 version=4.62", typeof(BSIM4v6Model))]
     [TestCase("level=14 version=4.5", typeof(BSIM4v5Model))]
     [TestCase("level=54 version=4.50", typeof(BSIM4v5Model))]
     public void When_Version_Expect_Model(string parameters, Type expected)

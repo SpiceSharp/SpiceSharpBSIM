@@ -979,6 +979,260 @@ public class ModelConsistencyTests : Framework
             Assert.That(NoiseAt("BSIM4", normal + " version=" + version), Is.EqualTo(reference).Within(1e-9 * Math.Abs(reference)));
     }
 
+    private static readonly string[] _bsim4v6Versions = { "4.6.0", "4.6.1", "4.6.2", "4.6.3", "4.6.4", "4.6.5" };
+
+    /// <summary>
+    /// The currents of a BSIM4v6 transistor for a version of the model.
+    /// </summary>
+    private double[] CurrentsBSIM4v6(string version, double[] bias, string model = "", string mosfet = "", double temperature = 27.0)
+    {
+        var op = Tighten(new OP("op"));
+        op.BiasingParameters.Temperature = temperature + 273.15;
+        return Currents(op, CreateCircuit("BSIM4v6", bias, model + " version=" + version, mosfet));
+    }
+
+    /// <summary>
+    /// The output noise of a BSIM4v6 transistor for a version of the model.
+    /// </summary>
+    private double NoiseBSIM4v6(string version, string model, string mosfet = "")
+    {
+        var ckt = CreateCircuit("BSIM4v6", new[] { 1.0, 0.8, 0.0, 0.0 }, "igcmod=0 igbmod=0 fnoimod=0 kf=0 " + model + " version=" + version, mosfet);
+        ckt.Remove("Vd");
+        ckt.Add(new Resistor("Rd", "vdd", "d", 1.0));
+        ckt.Add(new VoltageSource("Vdd", "vdd", "0", 1.0));
+        var noise = new Noise("noise", "Vg", "d", new[] { 1e9 });
+        var export = new RealPropertyExport(noise, "M1", "noise");
+        double result = 0.0;
+        foreach (int _ in noise.Run(ckt, Noise.ExportNoise))
+            result = export.Value;
+        Assert.That(result, Is.GreaterThan(0.0));
+        return result;
+    }
+
+    [Test]
+    public void When_BSIM4v6LatestPatchVersion_Expect_Default([Values("4.6", "4.65", "4.6.5")] string version)
+    {
+        var bias = new[] { 1.0, 0.9, 0.0, -0.2 };
+        const string model = "epsrox=5";
+        var expected = Currents(CreateCircuit("BSIM4v6", bias, model));
+        double[] actual = null;
+        var warnings = Warnings(() => actual = CurrentsBSIM4v6(version, bias, model));
+        AssertClose(actual, expected, 1e-12);
+        Assert.That(warnings.Where(w => w.Contains("version")), Is.Empty);
+        Assert.That(CurrentsBSIM4v6("4.6.2", bias, model)[0], Is.Not.EqualTo(expected[0]).Within(1e-4 * Math.Abs(expected[0])));
+    }
+
+    [Test]
+    public void When_BSIM4v6UnknownPatchVersion_Expect_LatestWithWarning()
+    {
+        var bias = new[] { 1.0, 0.9, 0.0, -0.2 };
+        double[] actual = null;
+        var warnings = Warnings(() => actual = CurrentsBSIM4v6("4.6.9", bias, "epsrox=5"));
+        AssertClose(actual, CurrentsBSIM4v6("4.6.5", bias, "epsrox=5"), 1e-12);
+        Assert.That(warnings.Any(w => w.Contains("wrong version number")), Is.True);
+    }
+
+    [Test]
+    public void When_BSIM4v6PatchVersion_Expect_DerivativesOfCurrent(
+        [ValueSource(nameof(_bsim4v6Versions))] string version, [Values(-0.8, 1.0)] double gate, [Values(0, 1, 3)] int pin)
+    {
+        // Velocity overshoot (lambda) changes the saturation field since BSIM4.6.4
+        string model = "igcmod=2 igbmod=1 rsh=0 epsrox=5 lambda=4e-10 vtl=2e5 xn=6 lc=5e-9 version=" + version;
+        const double h = 1e-4;
+        double[] Bias(double delta)
+        {
+            var bias = new[] { 1.0, gate, 0.0, -0.3 };
+            bias[pin] += delta;
+            return bias;
+        }
+        var admittances = Admittances(CreateCircuit("BSIM4v6", Bias(0.0), model, "l=0.1e-6"));
+        var high = Currents(CreateCircuit("BSIM4v6", Bias(h), model, "l=0.1e-6"));
+        var low = Currents(CreateCircuit("BSIM4v6", Bias(-h), model, "l=0.1e-6"));
+        foreach (int i in new[] { 0, 1 })
+        {
+            double expected = (high[i] - low[i]) / (2 * h);
+            Assert.That(admittances[i, pin].Real, Is.EqualTo(expected).Within(1e-5 * admittances[1, 1].Magnitude * 1e-3 + 1e-3 * Math.Abs(expected)), $"{i}");
+        }
+    }
+
+    [TestCase("mobmod=3", "mobmod", "4.6.2", 0)]
+    [TestCase("tempmod=3", "tempmod", "4.6.4", 0)]
+    [TestCase("mtrlmod=1 eot=1.5e-9", "mtrlmod", "4.6.1", 0)]
+    [TestCase("cvchargemod=1", "cvchargemod", "4.6.1", 0)]
+    [TestCase("ados=1.1", "ados", "4.6.1", 1)]
+    [TestCase("bdos=1.1", "bdos", "4.6.1", 1)]
+    [TestCase("jtweff=1e-7", "jtweff", "4.6.2", 0)]
+    public void When_BSIM4v6PatchVersion_Expect_ParametersOfVersion(string model, string name, string first, double replacement)
+    {
+        double Value(string version, out List<string> warnings)
+        {
+            var ckt = CreateCircuit("BSIM4v6", new[] { 1.0, 1.0, 0.0, 0.0 }, model + " version=" + version);
+            warnings = Warnings(() => Currents(ckt));
+            var entity = ckt["mod"];
+            return entity.TryGetProperty<GivenParameter<double>>(name, out var real) ? real.Value : entity.GetProperty<GivenParameter<int>>(name).Value;
+        }
+        double given = double.Parse(model.Split(' ')[0].Split('=')[1], System.Globalization.CultureInfo.InvariantCulture);
+        foreach (string version in _bsim4v6Versions)
+        {
+            bool supported = string.CompareOrdinal(version, first) >= 0;
+            Assert.That(Value(version, out var warnings), Is.EqualTo(supported ? given : replacement).Within(1e-12), version);
+            Assert.That(warnings.Any(w => w.Contains(name, StringComparison.OrdinalIgnoreCase)), Is.EqualTo(!supported), version);
+        }
+    }
+
+    [Test]
+    public void When_BSIM4v6PatchVersion_Expect_OxideInChannelLengthModulation()
+    {
+        // The characteristic length only depends on the dielectric constant of the oxide since BSIM4.6.3
+        var bias = new[] { 1.0, 0.9, 0.0, 0.0 };
+        AssertClose(CurrentsBSIM4v6("4.6.2", bias), CurrentsBSIM4v6("4.6.3", bias), 1e-9);
+
+        // Compensate the factor sqrt(3.9 / epsrox) in pclm. The other effects of the characteristic length are turned off.
+        const string model = "epsrox=5 pscbe2=0 alpha0=0 alpha1=0 agidl=0 igcmod=0 igbmod=0 pclm=";
+        string Pclm(double value) => value.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        double factor = Math.Sqrt(3.9 / 5.0);
+        var expected = CurrentsBSIM4v6("4.6.3", bias, model + Pclm(0.02));
+        AssertClose(CurrentsBSIM4v6("4.6.2", bias, model + Pclm(0.02 * factor)), expected, 1e-7);
+        Assert.That(CurrentsBSIM4v6("4.6.2", bias, model + Pclm(0.02))[0], Is.Not.EqualTo(expected[0]).Within(1e-5 * expected[0]));
+    }
+
+    [Test]
+    public void When_BSIM4v6PatchVersion_Expect_MobilityTemperature()
+    {
+        // The temperature dependence for mobmod=3 is applied twice before BSIM4.6.4
+        const double ua = 0.3, uc = 0.05, ud = 0.5, ua1 = 1e-1, uc1 = 2e-1, ud1 = 3e-1, temperature = 87.0;
+        var bias = new[] { 0.1, 1.0, 0.0, -0.2 };
+        double ratio = (temperature + 273.15) / 300.15;
+        double[] At(string version, double a, double c, double d) => CurrentsBSIM4v6(version, bias, FormattableString.Invariant(
+            $"mobmod=3 tempmod=1 at=1e-3 prt=0 ua={a:R} uc={c:R} ud={d:R} ua1={ua1:R} ub1=0 uc1={uc1:R} ud1={ud1:R}"), "", temperature);
+        var twice = At("4.6.4", ua * Math.Pow(ratio, ua1), uc * Math.Pow(ratio, uc1), ud * Math.Pow(ratio, ud1));
+        var once = At("4.6.4", ua, uc, ud);
+        AssertClose(At("4.6.2", ua, uc, ud), twice, 1e-9);
+        AssertClose(At("4.6.3", ua, uc, ud), twice, 1e-9);
+        AssertClose(At("4.6.5", ua, uc, ud), once, 1e-9);
+        Assert.That(twice[0], Is.Not.EqualTo(once[0]).Within(1e-3 * once[0]));
+    }
+
+    [Test]
+    public void When_BSIM4v6PatchVersion_Expect_ElectricalOxideOfTransistor()
+    {
+        // TOXP is derived from EOT with the size of the transistor in BSIM4.6.1, and with leffeot and weffeot afterwards
+        var bias = new[] { 0.5, 1.0, 0.0, 0.0 };
+        const string model = "mtrlmod=1 eot=1.5e-9 vddeot=1.2 tempeot=300.15";
+        var actual = CurrentsBSIM4v6("4.6.1", bias, model, "l=0.1e-6");
+        AssertClose(actual, CurrentsBSIM4v6("4.6.2", bias, model + " leffeot=0.1e-6 weffeot=4.99e-6", "l=0.1e-6"), 1e-6);
+        Assert.That(actual[0], Is.Not.EqualTo(CurrentsBSIM4v6("4.6.2", bias, model, "l=0.1e-6")[0]).Within(1e-5 * actual[0]));
+    }
+
+    [Test]
+    public void When_BSIM4v6PatchVersion_Expect_JunctionWithoutArea()
+    {
+        // The saturation current of a junction without area and perimeter was 1e-14 A before BSIM4.6.5
+        const double vb = 0.4;
+        var bias = new[] { 0.0, 0.0, 0.0, vb };
+        const string mosfet = "as=0 ad=0 ps=0 pd=0", model = "permod=0 igcmod=0 igbmod=0 agidl=0";
+        double latest = CurrentsBSIM4v6("4.6.5", bias, model, mosfet)[3];
+        double expected = 2e-14 * (Math.Exp(vb * 1.60219e-19 / (1.38062e-23 * 300.15)) - 1.0);
+        foreach (string version in _bsim4v6Versions.Take(5))
+            Assert.That(CurrentsBSIM4v6(version, bias, model, mosfet)[3] - latest, Is.EqualTo(expected).Within(1e-3 * expected), version);
+        Assert.That(Math.Abs(latest), Is.LessThan(1e-3 * expected));
+    }
+
+    [TestCase("ps=-1e-6 pd=-1e-6", "ps=0 pd=0", "4.6.2")]
+    [TestCase("as=-1e-12 ad=-1e-12", "as=0 ad=0", "4.6.5")]
+    public void When_BSIM4v6PatchVersion_Expect_NegativeJunctionSize(string negative, string zero, string first)
+    {
+        // Large enough to dominate the current
+        var bias = new[] { 0.0, 0.0, 0.0, 0.4 };
+        const string model = "permod=0 jsws=1e-9 jswd=1e-9 jswgs=0 jswgd=0 igcmod=0 igbmod=0 agidl=0";
+        foreach (string version in _bsim4v6Versions)
+        {
+            double actual = CurrentsBSIM4v6(version, bias, model, negative)[3], expected = CurrentsBSIM4v6(version, bias, model, zero)[3];
+            if (string.CompareOrdinal(version, first) >= 0)
+                Assert.That(actual, Is.EqualTo(expected).Within(1e-9 * Math.Abs(expected)), version);
+            else
+                Assert.That(actual, Is.LessThan(expected - 1e-3 * Math.Abs(expected)), version);
+        }
+    }
+
+    [Test]
+    public void When_BSIM4v6PatchVersion_Expect_JunctionResetValues()
+    {
+        const string model = "diomod=2 bvs=-1 bvd=-1 xjbvs=-1 xjbvd=-1 ijthsfwd=-1 ijthdfwd=-1 ijthsrev=-1 ijthdrev=-1 cjsws=-1e-10 cjswd=-1e-10 version=";
+        foreach (string version in _bsim4v6Versions)
+        {
+            bool zero = string.CompareOrdinal(version, "4.6.2") >= 0;
+            var ckt = CreateCircuit("BSIM4v6", new[] { 0.0, 0.0, 0.0, 0.0 }, model + version);
+            foreach (int _ in new OP("op").Run(ckt)) { }
+            foreach (var (name, value) in new[] { ("bv", 10.0), ("xjbv", 1.0), ("cjsw", -1e-10) })
+            {
+                Assert.That(ckt["mod"].GetProperty<GivenParameter<double>>(name + "s").Value, Is.EqualTo(zero ? 0.0 : value), version);
+                Assert.That(ckt["mod"].GetProperty<GivenParameter<double>>(name + "d").Value, Is.EqualTo(zero ? 0.0 : value), version);
+            }
+            foreach (string name in new[] { "ijthsfwd", "ijthdfwd", "ijthsrev", "ijthdrev" })
+                Assert.That(ckt["mod"].GetProperty<GivenParameter<double>>(name).Value, Is.EqualTo(zero ? 0.0 : 0.1), version);
+        }
+    }
+
+    [Test]
+    public void When_BSIM4v6PatchVersion_Expect_NegativeWellProximity()
+    {
+        // Negative values are set to zero since BSIM4.6.2
+        var bias = new[] { 1.0, 0.8, 0.0, 0.0 };
+        const string model = "wpemod=1 kvth0we=1e-2 k2we=1e-3 ku0we=1e-2 web=0 wec=0";
+        foreach (string version in _bsim4v6Versions)
+        {
+            var ckt = CreateCircuit("BSIM4v6", bias, model + " version=" + version, "sca=-2 scb=0 scc=0");
+            var op = Tighten(new OP("op"));
+            var actual = Currents(op, ckt);
+            AssertClose(Currents(op, ckt, true), actual, 1e-9);
+            double zero = CurrentsBSIM4v6(version, bias, model, "sca=0 scb=0 scc=0")[0];
+            double positive = CurrentsBSIM4v6(version, bias, model, "sca=2 scb=0 scc=0")[0];
+            if (string.CompareOrdinal(version, "4.6.2") >= 0)
+                Assert.That(actual[0], Is.EqualTo(zero).Within(1e-9 * zero), version);
+            else
+                Assert.That((actual[0] - zero) * (positive - zero), Is.LessThan(0.0), version);
+        }
+    }
+
+    [Test]
+    public void When_BSIM4v6PatchVersion_Expect_ThermalNoise()
+    {
+        // The charge-based model includes the number of fingers in the drain-source resistance since BSIM4.6.2
+        const string charge = "tnoimod=0 rdsw=2000";
+        double expected = NoiseBSIM4v6("4.6.5", charge), fingers = NoiseBSIM4v6("4.6.5", charge, "nf=4");
+        foreach (string version in _bsim4v6Versions)
+        {
+            Assert.That(NoiseBSIM4v6(version, charge), Is.EqualTo(expected).Within(1e-9 * expected), version);
+            double actual = NoiseBSIM4v6(version, charge, "nf=4");
+            if (string.CompareOrdinal(version, "4.6.2") >= 0)
+                Assert.That(actual, Is.EqualTo(fingers).Within(1e-9 * fingers), version);
+            else
+                Assert.That(actual, Is.LessThan(0.999 * fingers), version);
+        }
+
+        // The holistic model limits the partition to 0.9 * rnoia since BSIM4.6.2 (a larger one gives negative noise), and increases the conductance of the source since BSIM4.6.4
+        const string holistic = "tnoimod=1 rnoib=";
+        double[] At(string rnoib) => _bsim4v6Versions.Select(v => NoiseBSIM4v6(v, holistic + rnoib)).ToArray();
+        void Same(double actual, double reference) => Assert.That(actual, Is.EqualTo(reference).Within(1e-9 * reference));
+        void Different(double actual, double reference) => Assert.That(actual, Is.Not.EqualTo(reference).Within(1e-5 * reference));
+        var none = At("0");
+        for (int i = 1; i < 6; i++)
+            Same(none[i], none[0]);
+        foreach (string rnoib in new[] { "0.37", "0.55" })
+        {
+            var noise = At(rnoib);
+            Same(noise[1], noise[0]);
+            if (rnoib == "0.55")
+                Different(noise[2], noise[1]);
+            else
+                Same(noise[2], noise[1]);
+            Same(noise[3], noise[2]);
+            Different(noise[4], noise[3]);
+            Same(noise[5], noise[4]);
+        }
+    }
+
     private static List<string> Warnings(Action action)
     {
         var warnings = new List<string>();
