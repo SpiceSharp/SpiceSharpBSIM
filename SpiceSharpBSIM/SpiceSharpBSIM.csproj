@@ -1,11 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-	  <TargetFramework>netstandard2.0</TargetFramework>
     <Description>Spice#.BSIM is a library for Spice# that contains the BSIM models.</Description>
     <UseGitInfo>true</UseGitInfo>
     <GitTagRegex>v*</GitTagRegex>
-	  <LangVersion>latest</LangVersion>
   </PropertyGroup>
 
   <ItemGroup>

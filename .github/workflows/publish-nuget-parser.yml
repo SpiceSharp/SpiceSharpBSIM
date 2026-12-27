@@ -1,0 +1,60 @@
+name: Publish SpiceSharpBSIM.Parser to NuGet
+
+on:
+  release:
+    types: [ published ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    # The release event does not support tag filters, so filter here instead.
+    if: startsWith(github.event.release.tag_name, 'parser-v')
+
+    permissions:
+      contents: read
+      id-token: write # Required for NuGet trusted publishing (OIDC)
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0 # GitInfo needs the tags to determine the version
+
+    - name: Setup dotnet tooling
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '8.0.x'
+
+    - name: Restore dependencies
+      run: dotnet restore
+
+    - name: Compile Spice#.BSIM.Parser
+      run: dotnet build SpiceSharpBSIM.Parser\SpiceSharpBSIM.Parser.csproj --configuration Release --no-restore
+
+    # The package depends on the SpiceSharpBSIM version of the same commit. It can't be
+    # installed if that version was never published, so tag a SpiceSharpBSIM release first.
+    - name: Check that the SpiceSharpBSIM dependency is published
+      run: |
+        $ErrorActionPreference = 'Stop'
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $package = Get-Item ".\build\bin\SpiceSharpBSIM.Parser\SpiceSharpBSIM.Parser.*.nupkg"
+        $zip = [System.IO.Compression.ZipFile]::OpenRead($package.FullName)
+        $reader = New-Object System.IO.StreamReader($zip.GetEntry('SpiceSharpBSIM.Parser.nuspec').Open())
+        $nuspec = [xml]$reader.ReadToEnd()
+        $reader.Dispose()
+        $zip.Dispose()
+        $version = ($nuspec.package.metadata.dependencies.group.dependency | Where-Object id -eq 'SpiceSharpBSIM').version
+        $published = (Invoke-RestMethod "https://api.nuget.org/v3-flatcontainer/spicesharpbsim/index.json").versions
+        if (-not $version -or $version -notin $published) {
+          throw "$($package.Name) depends on SpiceSharpBSIM '$version', which is not on nuget.org. Release SpiceSharpBSIM from this commit first, or re-run this job if that was only just done."
+        }
+        Write-Output "SpiceSharpBSIM $version is published."
+
+    - name: NuGet login (exchange OIDC token for a short-lived API key)
+      uses: NuGet/login@v1
+      id: login
+      with:
+        user: ${{ secrets.NUGET_USER }}
+
+    - name: Publish to NuGet
+      run: dotnet nuget push ".\build\bin\SpiceSharpBSIM.Parser\SpiceSharpBSIM.Parser.*.nupkg" --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source "https://api.nuget.org/v3/index.json"

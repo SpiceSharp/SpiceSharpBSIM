@@ -2,9 +2,10 @@
 
   <PropertyGroup>
       <TargetFramework>netstandard2.1</TargetFramework>
+      <Title>Spice#.BSIM.Parser</Title>
+      <Description>Spice#.BSIM.Parser is a library that adds the BSIM models of Spice#.BSIM to SpiceSharp-Parser.</Description>
 	  <UseGitInfo>true</UseGitInfo>
 	  <GitTagRegex>parser-v*</GitTagRegex>
-	  <LangVersion>latest</LangVersion>
   </PropertyGroup>
 
   <ItemGroup>

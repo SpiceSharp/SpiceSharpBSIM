@@ -75,7 +75,7 @@ public class BinningParserTests : ParserFramework
     public void When_Size_Expect_Bin(string size, string expected)
     {
         // The order of the models shouldn't matter
-        foreach (var bins in new[] { Bins, Bins.Reverse().ToArray() })
+        foreach (var bins in new[] { Bins, Enumerable.Reverse(Bins).ToArray() })
         {
             var result = Run(_sources + Lines(bins) + Lines($"M1 d g 0 0 nch {size}"), Configure).Single();
             Assert.That(result.Models["M1"], Is.EqualTo(expected));
