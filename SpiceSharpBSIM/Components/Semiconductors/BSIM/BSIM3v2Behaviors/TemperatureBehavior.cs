@@ -60,16 +60,8 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v2Behaviors
             : base(context)
         {
             Parameters = context.GetParameterSet<BaseParameters>();
-            if (context.ModelBehaviors.TryGetValue<AggregateModelTemperatureBehavior>(out var aggregateBehavior))
-            {
-                ModelTemperature = aggregateBehavior.GetModel(Parameters.W, Parameters.L);
-                ModelParameters = ModelTemperature.Parameters;
-            }
-            else
-            {
-                ModelParameters = context.ModelBehaviors.GetParameterSet<ModelParameters>();
-                ModelTemperature = context.ModelBehaviors.GetValue<ModelTemperatureBehavior>();
-            }
+            ModelParameters = context.ModelBehaviors.GetParameterSet<ModelParameters>();
+            ModelTemperature = context.ModelBehaviors.GetValue<ModelTemperatureBehavior>();
             Setup();
         }
 
