@@ -6,7 +6,6 @@ using SpiceSharp.ParameterSets;
 using SpiceSharp.Simulations;
 using System;
 using System.Collections.Generic;
-using System.IO;
 
 namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v1Behaviors
 {
@@ -101,6 +100,20 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v1Behaviors
             }
             if (!Parameters.NqsMod.Given)
                 Parameters.NqsMod = new GivenParameter<int>(ModelParameters.NqsMod, false);
+            CalculateConductances();
+        }
+
+        /// <summary>
+        /// Calculates the drain and source conductances. They do not depend on temperature, and they
+        /// need to be known when creating the behavior, because they decide whether or not the internal
+        /// drain and source nodes exist.
+        /// </summary>
+        private void CalculateConductances()
+        {
+            double drainResistance = ModelParameters.SheetResistance * Parameters.DrainSquares;
+            _drainConductance = drainResistance > 0.0 ? 1.0 / drainResistance : 0.0;
+            double sourceResistance = ModelParameters.SheetResistance * Parameters.SourceSquares;
+            _sourceConductance = sourceResistance > 0.0 ? 1.0 / sourceResistance : 0.0;
         }
 
         /// <inheritdoc />
@@ -631,21 +644,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v1Behaviors
             }
 
             /* process source/drain series resistance */
-            this._drainConductance = ModelParameters.SheetResistance
-                                            * Parameters.DrainSquares;
-            if (this._drainConductance > 0.0)
-                this._drainConductance = 1.0
-                                            / this._drainConductance;
-            else
-                this._drainConductance = 0.0;
-
-            this._sourceConductance = ModelParameters.SheetResistance
-                                         * Parameters.SourceSquares;
-            if (this._sourceConductance > 0.0)
-                this._sourceConductance = 1.0
-                                             / this._sourceConductance;
-            else
-                this._sourceConductance = 0.0;
+            CalculateConductances();
             this._cgso = Param.BSIM3v1cgso;
             this._cgdo = Param.BSIM3v1cgdo;
         }
@@ -778,13 +777,11 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v1Behaviors
                 {
                     SpiceSharpWarning.Warning(this, "Warning: Pd = {0:g} is less than W.".FormatString(Parameters.DrainPerimeter));
                     words.Add("Warning: Pd = {0:g} is less than W.".FormatString(Parameters.DrainPerimeter));
-                    Parameters.DrainPerimeter = Param.BSIM3v1weff;
                 }
                 if (Parameters.SourcePerimeter < Param.BSIM3v1weff)
                 {
                     SpiceSharpWarning.Warning(this, "Warning: Ps = {0:g} is less than W.".FormatString(Parameters.SourcePerimeter));
                     words.Add("Warning: Ps = {0:g} is less than W.".FormatString(Parameters.SourcePerimeter));
-                    Parameters.SourcePerimeter = Param.BSIM3v1weff;
                 }
             }
             /* Check capacitance parameters */
@@ -955,19 +952,19 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v1Behaviors
                 {
                     SpiceSharpWarning.Warning(this, "Warning: cgdo = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Cgdo));
                     words.Add("Warning: cgdo = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Cgdo));
-                    ModelParameters.Cgdo = 0.0;
+                    ModelParameters.Cgdo = new GivenParameter<double>(0.0, ModelParameters.Cgdo.Given);
                 }
                 if (ModelParameters.Cgso < 0.0)
                 {
                     SpiceSharpWarning.Warning(this, "Warning: cgso = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Cgso));
                     words.Add("Warning: cgso = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Cgso));
-                    ModelParameters.Cgso = 0.0;
+                    ModelParameters.Cgso = new GivenParameter<double>(0.0, ModelParameters.Cgso.Given);
                 }
                 if (ModelParameters.Cgbo < 0.0)
                 {
                     SpiceSharpWarning.Warning(this, "Warning: cgbo = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Cgbo));
                     words.Add("Warning: cgbo = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Cgbo));
-                    ModelParameters.Cgbo = 0.0;
+                    ModelParameters.Cgbo = new GivenParameter<double>(0.0, ModelParameters.Cgbo.Given);
                 }
             }
 
@@ -976,11 +973,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v1Behaviors
                 string path = ModelParameters.CheckPath;
                 if (string.IsNullOrWhiteSpace(path))
                     path = "b3v1check.log";
-                using (var writer = new StreamWriter(path))
-                {
-                    foreach (string line in words)
-                        writer.WriteLine(line);
-                }
+                CheckLog.Write(this, path, words);
             }
             return Fatal_Flag != 0;
         }

@@ -72,7 +72,8 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
     /// Noise behavior for a <see cref="BSIM4"/>.
     /// </summary>
     [BehaviorFor(typeof(BSIM4)), AddBehaviorIfNo(typeof(INoiseBehavior))]
-    public class NoiseBehavior : FrequencyBehavior, INoiseBehavior
+    [GeneratedParameters]
+    public partial class NoiseBehavior : FrequencyBehavior, INoiseBehavior
     {
         private readonly INoiseSimulationState _state;
         private readonly ITemperatureSimulationState _temperature;
@@ -86,7 +87,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
         public double OutputNoiseDensity =>
             _rd.OutputNoiseDensity +
             _rs.OutputNoiseDensity +
-            _rg.OutputNoiseDensity +
+            (_rg?.OutputNoiseDensity ?? 0.0) +
             (_rbps?.OutputNoiseDensity ?? 0.0) +
             (_rbpd?.OutputNoiseDensity ?? 0.0) +
             (_rbpb?.OutputNoiseDensity ?? 0.0) +
@@ -104,7 +105,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
         public double TotalOutputNoise =>
             _rd.TotalOutputNoise +
             _rs.TotalOutputNoise +
-            _rg.TotalOutputNoise +
+            (_rg?.TotalOutputNoise ?? 0.0) +
             (_rbps?.TotalOutputNoise ?? 0.0) +
             (_rbpd?.TotalOutputNoise ?? 0.0) +
             (_rbpb?.TotalOutputNoise ?? 0.0) +
@@ -122,7 +123,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
         public double TotalInputNoise =>
             _rd.TotalInputNoise +
             _rs.TotalInputNoise +
-            _rg.TotalInputNoise +
+            (_rg?.TotalInputNoise ?? 0.0) +
             (_rbps?.TotalInputNoise ?? 0.0) +
             (_rbpd?.TotalInputNoise ?? 0.0) +
             (_rbpb?.TotalInputNoise ?? 0.0) +

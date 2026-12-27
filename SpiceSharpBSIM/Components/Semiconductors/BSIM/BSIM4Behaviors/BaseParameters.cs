@@ -13,27 +13,27 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
     {
         [ParameterName("l"), ParameterInfo("Length")]
         [Finite]
-        private GivenParameter<double> _l = new GivenParameter<double>(5.0e-6);
+        private GivenParameter<double> _l = new GivenParameter<double>(5.0e-6, false);
 
         [ParameterName("w"), ParameterInfo("Width")]
         [Finite]
-        private GivenParameter<double> _w = new GivenParameter<double>(5.0e-6);
+        private GivenParameter<double> _w = new GivenParameter<double>(5.0e-6, false);
 
         [ParameterName("m"), ParameterInfo("Separate Parallel multiplier")]
         [Finite]
-        private GivenParameter<double> _m = new GivenParameter<double>(1.0);
+        private GivenParameter<double> _m = new GivenParameter<double>(1.0, false);
 
         [ParameterName("nf"), ParameterInfo("Number of fingers")]
         [Finite]
-        private GivenParameter<double> _nf = new GivenParameter<double>(1.0);
+        private GivenParameter<double> _nf = new GivenParameter<double>(1.0, false);
 
         [ParameterName("sa"), ParameterInfo("distance between  OD edge to poly of one side ")]
         [Finite]
-        private GivenParameter<double> _sa = new GivenParameter<double>(0.0);
+        private GivenParameter<double> _sa = new GivenParameter<double>(0.0, false);
 
         [ParameterName("sb"), ParameterInfo("distance between  OD edge to poly of the other side")]
         [Finite]
-        private GivenParameter<double> _sb = new GivenParameter<double>(0.0);
+        private GivenParameter<double> _sb = new GivenParameter<double>(0.0, false);
 
         [ParameterName("sd"), ParameterInfo("distance between neighbour fingers")]
         [Finite]
@@ -41,46 +41,46 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
 
         [ParameterName("sca"), ParameterInfo("Integral of the first distribution function for scattered well dopant")]
         [Finite]
-        private GivenParameter<double> _sca = new GivenParameter<double>(0.0);
+        private GivenParameter<double> _sca = new GivenParameter<double>(0.0, false);
 
         [ParameterName("scb"), ParameterInfo("Integral of the second distribution function for scattered well dopant")]
         [Finite]
-        private GivenParameter<double> _scb = new GivenParameter<double>(0.0);
+        private GivenParameter<double> _scb = new GivenParameter<double>(0.0, false);
 
         [ParameterName("scc"), ParameterInfo("Integral of the third distribution function for scattered well dopant")]
         [Finite]
-        private GivenParameter<double> _scc = new GivenParameter<double>(0.0);
+        private GivenParameter<double> _scc = new GivenParameter<double>(0.0, false);
 
         [ParameterName("sc"), ParameterInfo("Distance to a single well edge ")]
         [Finite]
-        private GivenParameter<double> _sc = new GivenParameter<double>(0.0);
+        private GivenParameter<double> _sc = new GivenParameter<double>(0.0, false);
 
         [ParameterName("min"), ParameterInfo("Minimize either D or S")]
-        private GivenParameter<int> _min = new GivenParameter<int>(0);
+        private GivenParameter<int> _min = new GivenParameter<int>(0, false);
 
         [ParameterName("ad"), ParameterInfo("Drain area")]
         [Finite]
-        private GivenParameter<double> _drainArea = new GivenParameter<double>(0.0);
+        private GivenParameter<double> _drainArea = new GivenParameter<double>(0.0, false);
 
         [ParameterName("as"), ParameterInfo("Source area")]
         [Finite]
-        private GivenParameter<double> _sourceArea = new GivenParameter<double>(0.0);
+        private GivenParameter<double> _sourceArea = new GivenParameter<double>(0.0, false);
 
         [ParameterName("pd"), ParameterInfo("Drain perimeter")]
         [Finite]
-        private GivenParameter<double> _drainPerimeter = new GivenParameter<double>(0.0);
+        private GivenParameter<double> _drainPerimeter = new GivenParameter<double>(0.0, false);
 
         [ParameterName("ps"), ParameterInfo("Source perimeter")]
         [Finite]
-        private GivenParameter<double> _sourcePerimeter = new GivenParameter<double>(0.0);
+        private GivenParameter<double> _sourcePerimeter = new GivenParameter<double>(0.0, false);
 
         [ParameterName("nrd"), ParameterInfo("Number of squares in drain")]
         [Finite]
-        private GivenParameter<double> _drainSquares = new GivenParameter<double>(1.0);
+        private GivenParameter<double> _drainSquares = new GivenParameter<double>(1.0, false);
 
         [ParameterName("nrs"), ParameterInfo("Number of squares in source")]
         [Finite]
-        private GivenParameter<double> _sourceSquares = new GivenParameter<double>(1.0);
+        private GivenParameter<double> _sourceSquares = new GivenParameter<double>(1.0, false);
 
         [ParameterName("off"), ParameterInfo("Device is initially off")]
         private bool _off;
@@ -107,11 +107,11 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
 
         [ParameterName("delvto"), ParameterName("delvt0"), ParameterInfo("Zero bias threshold voltage variation")]
         [Finite]
-        private GivenParameter<double> _delvto = new GivenParameter<double>(0.0);
+        private GivenParameter<double> _delvto = new GivenParameter<double>(0.0, false);
 
         [ParameterName("mulu0"), ParameterInfo("Low field mobility multiplier")]
         [Finite]
-        private GivenParameter<double> _mulu0 = new GivenParameter<double>(1.0);
+        private GivenParameter<double> _mulu0 = new GivenParameter<double>(1.0, false);
 
         [ParameterName("xgw"), ParameterInfo("Distance from gate contact center to device edge")]
         [Finite]

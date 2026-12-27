@@ -12,31 +12,31 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v2Behaviors
     {
         [ParameterName("l"), ParameterInfo("Length")]
         [Finite]
-        private GivenParameter<double> _l = new GivenParameter<double>(5.0e-6);
+        private GivenParameter<double> _l = new GivenParameter<double>(5.0e-6, false);
 
         [ParameterName("w"), ParameterInfo("Width")]
         [Finite]
-        private GivenParameter<double> _w = new GivenParameter<double>(5.0e-6);
+        private GivenParameter<double> _w = new GivenParameter<double>(5.0e-6, false);
 
         [ParameterName("m"), ParameterInfo("Parallel multiplier")]
         [Finite]
-        private GivenParameter<double> _m = new GivenParameter<double>(1);
+        private GivenParameter<double> _m = new GivenParameter<double>(1, false);
 
         [ParameterName("ad"), ParameterInfo("Drain area")]
         [Finite]
-        private GivenParameter<double> _drainArea = new GivenParameter<double>(0.0);
+        private GivenParameter<double> _drainArea = new GivenParameter<double>(0.0, false);
 
         [ParameterName("as"), ParameterInfo("Source area")]
         [Finite]
-        private GivenParameter<double> _sourceArea = new GivenParameter<double>(0.0);
+        private GivenParameter<double> _sourceArea = new GivenParameter<double>(0.0, false);
 
         [ParameterName("pd"), ParameterInfo("Drain perimeter")]
         [Finite]
-        private GivenParameter<double> _drainPerimeter = new GivenParameter<double>(0.0);
+        private GivenParameter<double> _drainPerimeter = new GivenParameter<double>(0.0, false);
 
         [ParameterName("ps"), ParameterInfo("Source perimeter")]
         [Finite]
-        private GivenParameter<double> _sourcePerimeter = new GivenParameter<double>(0.0);
+        private GivenParameter<double> _sourcePerimeter = new GivenParameter<double>(0.0, false);
 
         [ParameterName("nrd"), ParameterInfo("Number of squares in drain")]
         [Finite]
@@ -53,15 +53,15 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v2Behaviors
         private GivenParameter<int> _nqsMod = new GivenParameter<int>();
 
         [ParameterName("geo"), ParameterInfo("ACM model drain/source connection")]
-        private GivenParameter<int> _geo = new GivenParameter<int>(0);
+        private GivenParameter<int> _geo = new GivenParameter<int>(0, false);
 
         [ParameterName("delvto"), ParameterInfo("Zero bias threshold voltage variation")]
         [Finite]
-        private GivenParameter<double> _delvto = new GivenParameter<double>(0.0);
+        private GivenParameter<double> _delvto = new GivenParameter<double>(0.0, false);
 
         [ParameterName("mulu0"), ParameterInfo("Low field mobility multiplier")]
         [Finite]
-        private GivenParameter<double> _mulu0 = new GivenParameter<double>(1.0);
+        private GivenParameter<double> _mulu0 = new GivenParameter<double>(1.0, false);
 
         [ParameterName("icvbs"), ParameterInfo("The initial base-source voltage")]
         [Finite]

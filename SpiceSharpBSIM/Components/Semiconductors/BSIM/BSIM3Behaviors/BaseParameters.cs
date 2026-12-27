@@ -15,15 +15,15 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
         /// </summary>
         [ParameterName("w"), ParameterInfo("Width")]
         [Finite]
-        private GivenParameter<double> _width = new GivenParameter<double>(5e-06);
+        private GivenParameter<double> _width = new GivenParameter<double>(5e-06, false);
 
         [ParameterName("l"), ParameterInfo("Length")]
         [Finite]
-        private GivenParameter<double> _length = new GivenParameter<double>(5e-06);
+        private GivenParameter<double> _length = new GivenParameter<double>(5e-06, false);
 
         [ParameterName("m"), ParameterInfo("Parallel multiplier")]
         [Finite]
-        private GivenParameter<double> _m = new GivenParameter<double>(1);
+        private GivenParameter<double> _m = new GivenParameter<double>(1, false);
 
         [ParameterName("as"), ParameterInfo("Source area")]
         [Finite]
@@ -82,7 +82,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("mulu0"), ParameterInfo("Low field mobility multiplier")]
         [Finite]
-        private GivenParameter<double> _mulu0 = new GivenParameter<double>(1);
+        private GivenParameter<double> _mulu0 = new GivenParameter<double>(1, false);
 
         [ParameterName("ic"), ParameterInfo("Vector of DS,GS,BS initial voltages")]
         public void SetIc(double[] value)

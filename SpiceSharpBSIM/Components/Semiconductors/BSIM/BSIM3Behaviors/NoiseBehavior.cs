@@ -12,7 +12,8 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
     /// Noise behavior for a <see cref="BSIM3"/> transistor.
     /// </summary>
     [BehaviorFor(typeof(BSIM3)), AddBehaviorIfNo(typeof(INoiseBehavior))]
-    public class NoiseBehavior : FrequencyBehavior, INoiseBehavior
+    [GeneratedParameters]
+    public partial class NoiseBehavior : FrequencyBehavior, INoiseBehavior
     {
         private readonly ITemperatureSimulationState _temperature;
         private readonly INoiseSimulationState _state;

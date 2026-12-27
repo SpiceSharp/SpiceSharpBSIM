@@ -12,11 +12,11 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM2Behaviors
 	{
 		[ParameterName("w"), ParameterInfo("Width")]
         [Finite, GreaterThan(0)]
-		private GivenParameter<double> _width = new GivenParameter<double>(5e-06);
+		private GivenParameter<double> _width = new GivenParameter<double>(5e-06, false);
 
 		[ParameterName("l"), ParameterInfo("Length")]
         [Finite, GreaterThan(0)]
-		private GivenParameter<double> _length = new GivenParameter<double>(5e-06);
+		private GivenParameter<double> _length = new GivenParameter<double>(5e-06, false);
 
 		[ParameterName("as"), ParameterInfo("Source area")]
         [Finite, GreaterThanOrEquals(0)]
@@ -36,11 +36,11 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM2Behaviors
 
 		[ParameterName("nrs"), ParameterInfo("Number of squares in source")]
         [Finite, GreaterThanOrEquals(0)]
-		private GivenParameter<double> _sourceSquares = new GivenParameter<double>(1);
+		private GivenParameter<double> _sourceSquares = new GivenParameter<double>(1, false);
 
 		[ParameterName("nrd"), ParameterInfo("Number of squares in drain")]
         [Finite, GreaterThanOrEquals(0)]
-		private GivenParameter<double> _drainSquares = new GivenParameter<double>(1);
+		private GivenParameter<double> _drainSquares = new GivenParameter<double>(1, false);
 
 		[ParameterName("off"), ParameterInfo("Device is initially off")]
 		public bool Off { get; set; }

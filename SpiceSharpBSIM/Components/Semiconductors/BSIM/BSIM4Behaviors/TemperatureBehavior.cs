@@ -66,7 +66,6 @@ using SpiceSharp.ParameterSets;
 using SpiceSharp.Simulations;
 using System;
 using System.Collections.Generic;
-using System.IO;
 
 namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
 {
@@ -91,6 +90,16 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
         protected ModelTemperatureBehavior ModelTemperature { get; }
         protected ModelParameters ModelParameters { get; }
         protected SizeDependentProperties Param { get; private set; }
+
+        /// <summary>
+        /// Gets whether or not there is an internal drain node.
+        /// </summary>
+        protected bool HasDrainNode { get; private set; }
+
+        /// <summary>
+        /// Gets whether or not there is an internal source node.
+        /// </summary>
+        protected bool HasSourceNode { get; private set; }
 
         protected double _u0temp, _vsattemp, _vth0, _eta0, _k2, _vfb, _vtfbphi1, _vtfbphi2, _vbsc, _k2ox, _vfbzb,
             _cgso, _cgdo, _grbdb, _grbpb, _grbps, _grbsb, _grbpd, _grgeltd, _pseff, _pdeff, _aseff, _adeff,
@@ -163,7 +172,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                 Parameters.GeoMod = new GivenParameter<int>(ModelParameters.GeoMod, false);
             if (!Parameters.RgeoMod.Given)
                 Parameters.RgeoMod = new GivenParameter<int>(ModelParameters.RgeoMod, false);
-            else if ((Parameters.RgeoMod.Value != 0) && (Parameters.RgeoMod.Value != 1))
+            else if ((Parameters.RgeoMod.Value < 0) || (Parameters.RgeoMod.Value > 8))
             {
                 Parameters.RgeoMod = new GivenParameter<int>(ModelParameters.RgeoMod, false);
                 SpiceSharpWarning.Warning(this, "Warning: rgeoMod has been set to its global value {0}.".FormatString(ModelParameters.RgeoMod));
@@ -184,13 +193,43 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             }
             if (!Parameters.Sd.Given)
                 Parameters.Sd = new GivenParameter<double>(2 * ModelParameters.Dmcg, false);
+            HasDrainNode = NeedsInternalNode(Parameters.DrainSquares, 0);
+            HasSourceNode = NeedsInternalNode(Parameters.SourceSquares, 1);
+        }
+
+        /// <summary>
+        /// Determines whether or not the drain or source has a series resistance, and needs an internal node for it.
+        /// </summary>
+        /// <param name="squares">The number of squares of the diffusion.</param>
+        /// <param name="type">The type of diffusion: 0 for the drain, 1 for the source.</param>
+        /// <returns>
+        /// Returns <c>true</c> if an internal node is needed; otherwise, <c>false</c>.
+        /// </returns>
+        private bool NeedsInternalNode(GivenParameter<double> squares, int type)
+        {
+            if ((ModelParameters.RdsMod != 0) || (ModelParameters.TnoiMod == 1 && (this is INoiseBehavior)))
+                return true;
+            if (ModelParameters.SheetResistance > 0)
+            {
+                if (squares.Given)
+                    return squares > 0;
+                if (Parameters.RgeoMod != 0)
+                {
+                    BSIM4RdseffGeo(Parameters.Nf, Parameters.GeoMod,
+                        Parameters.RgeoMod, Parameters.Min,
+                        Parameters.W, ModelParameters.SheetResistance,
+                        ModelTemperature.DMCGeff, ModelTemperature.DMCIeff, ModelTemperature.DMDGeff, type, out var Rtot);
+                    return Rtot > 0;
+                }
+            }
+            return false;
         }
 
         /// <inheritdoc />
         void ITemperatureBehavior.Temperature()
         {
             double tmp, tmp1, tmp2, tmp3, Eg0, ni, epssub;
-            double T0, T1, T2, T3, T4, T5, T6, T7, T8, T9, Lnew = 0.0, Wnew;
+            double T0, T1, T2, T3, T4, T5, T6, T7, T8, T9, Lnew, Wnew;
             double delTemp, TRatio, Inv_L, Inv_W, Inv_LW, Vtm0, Tnom;
             double dumPs, dumPd, dumAs, dumAd, PowWeffWr;
             double DMCGeff, DMCIeff, DMDGeff;
@@ -218,6 +257,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
 
             /* stress effect */
             Ldrn = Parameters.L;
+            Lnew = Parameters.L + ModelParameters.Xl;
             Wdrn = Parameters.W / Parameters.Nf;
 
             var key = Tuple.Create(Parameters.W.Value, Parameters.L.Value, Parameters.Nf.Value);
@@ -231,7 +271,6 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                 Param.Length = Parameters.L;
                 Param.Width = Parameters.W;
                 Param.NFinger = Parameters.Nf;
-                Lnew = Parameters.L + ModelParameters.Xl;
                 Wnew = Parameters.W / Parameters.Nf + ModelParameters.Xw;
 
                 T0 = Math.Pow(Lnew, ModelParameters.Lln);
@@ -1146,14 +1185,14 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                     if (ModelParameters.Dlcig < 0.0)
                     {
                         SpiceSharpWarning.Warning(this, "Warning: dlcig = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Dlcig));
-                        ModelParameters.Dlcig = 0.0;
+                        ModelParameters.Dlcig = new GivenParameter<double>(0.0, ModelParameters.Dlcig.Given);
                     }
                     Param.BSIM4AechvbEdgeS = Param.BSIM4Aechvb * Param.BSIM4weff
                         * ModelParameters.Dlcig * Param.BSIM4ToxRatioEdge;
                     if (ModelParameters.Dlcigd < 0.0)
                     {
                         SpiceSharpWarning.Warning(this, "Warning: dlcigd = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Dlcigd));
-                        ModelParameters.Dlcigd = 0.0;
+                        ModelParameters.Dlcigd = new GivenParameter<double>(0.0, ModelParameters.Dlcigd.Given);
                     }
                     Param.BSIM4AechvbEdgeD = Param.BSIM4Aechvb * Param.BSIM4weff
                         * ModelParameters.Dlcigd * Param.BSIM4ToxRatioEdge;
@@ -1490,16 +1529,16 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                     {
                         T1 = Parameters.Sc + Wdrn;
                         T2 = 1.0 / ModelParameters.Scref;
-                        Parameters.Sca = ModelParameters.Scref * ModelParameters.Scref
-                                        / (Parameters.Sc * T1);
-                        Parameters.Scb = ((0.1 * Parameters.Sc + 0.01 * ModelParameters.Scref)
+                        Parameters.Sca = new GivenParameter<double>(ModelParameters.Scref * ModelParameters.Scref
+                                        / (Parameters.Sc * T1), Parameters.Sca.Given);
+                        Parameters.Scb = new GivenParameter<double>(((0.1 * Parameters.Sc + 0.01 * ModelParameters.Scref)
                                         * Math.Exp(-10.0 * Parameters.Sc * T2)
                                         - (0.1 * T1 + 0.01 * ModelParameters.Scref)
-                                        * Math.Exp(-10.0 * T1 * T2)) / Wdrn;
-                        Parameters.Scc = ((0.05 * Parameters.Sc + 0.0025 * ModelParameters.Scref)
+                                        * Math.Exp(-10.0 * T1 * T2)) / Wdrn, Parameters.Scb.Given);
+                        Parameters.Scc = new GivenParameter<double>(((0.05 * Parameters.Sc + 0.0025 * ModelParameters.Scref)
                                         * Math.Exp(-20.0 * Parameters.Sc * T2)
                                         - (0.05 * T1 + 0.0025 * ModelParameters.Scref)
-                                        * Math.Exp(-20.0 * T1 * T2)) / Wdrn;
+                                        * Math.Exp(-20.0 * T1 * T2)) / Wdrn, Parameters.Scc.Given);
                     }
                     else
                     {
@@ -1510,22 +1549,22 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                 if (Parameters.Sca < 0.0)
                 {
                     SpiceSharpWarning.Warning(this, "Warning: SCA = {0:g} is negative. Set to 0.0.".FormatString(Parameters.Sca));
-                    Parameters.Sca = 0.0;
+                    Parameters.Sca = new GivenParameter<double>(0.0, Parameters.Sca.Given);
                 }
                 if (Parameters.Scb < 0.0)
                 {
                     SpiceSharpWarning.Warning(this, "Warning: SCB = {0:g} is negative. Set to 0.0.".FormatString(Parameters.Scb));
-                    Parameters.Scb = 0.0;
+                    Parameters.Scb = new GivenParameter<double>(0.0, Parameters.Scb.Given);
                 }
                 if (Parameters.Scc < 0.0)
                 {
                     SpiceSharpWarning.Warning(this, "Warning: SCC = {0:g} is negative. Set to 0.0.".FormatString(Parameters.Scc));
-                    Parameters.Scc = 0.0;
+                    Parameters.Scc = new GivenParameter<double>(0.0, Parameters.Scc.Given);
                 }
                 if (Parameters.Sc < 0.0)
                 {
                     SpiceSharpWarning.Warning(this, "Warning: SC = {0:g} is negative. Set to 0.0.".FormatString(Parameters.Sc));
-                    Parameters.Sc = 0.0;
+                    Parameters.Sc = new GivenParameter<double>(0.0, Parameters.Sc.Given);
                 }
                 /*4.6.2*/
                 sceff = Parameters.Sca + ModelParameters.Web * Parameters.Scb
@@ -1546,7 +1585,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             this._vfb = Param.BSIM4vfb + ModelParameters.Type * Parameters.Delvto;
 
             /* low field mobility multiplier */
-            this._u0temp = Param.BSIM4u0temp * Parameters.Mulu0;
+            this._u0temp *= Parameters.Mulu0;
 
             /* Instance variables calculation  */
             T3 = ModelParameters.Type * this._vth0
@@ -1609,7 +1648,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                           ModelParameters.Rbsdbxw * lnw + ModelParameters.Rbsdbxnf * lnnf);
                     rbsby = ModelParameters.Rbsby0 * Math.Exp(ModelParameters.Rbsdbyl * lnl +
                           ModelParameters.Rbsdbyw * lnw + ModelParameters.Rbsdbynf * lnnf);
-                    Parameters.Rbsb = rbsbx * rbsby / (rbsbx + rbsby);
+                    Parameters.Rbsb = new GivenParameter<double>(rbsbx * rbsby / (rbsbx + rbsby), Parameters.Rbsb.Given);
 
 
                     /*rbdbx =  Math.Exp( Math.Log(ModelParameters.Rbdbx0) + ModelParameters.Rbsdbxl * lnl +
@@ -1623,20 +1662,20 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                     rbdby = ModelParameters.Rbdby0 * Math.Exp(ModelParameters.Rbsdbyl * lnl +
                           ModelParameters.Rbsdbyw * lnw + ModelParameters.Rbsdbynf * lnnf);
 
-                    Parameters.Rbdb = rbdbx * rbdby / (rbdbx + rbdby);
+                    Parameters.Rbdb = new GivenParameter<double>(rbdbx * rbdby / (rbdbx + rbdby), Parameters.Rbdb.Given);
                 }
 
                 if ((bodymode == 3) || (bodymode == 5))
                 {
                     /*Parameters.Rbps = Math.Exp( Math.Log(ModelParameters.Rbps0) + ModelParameters.Rbpsl * lnl +
                                ModelParameters.Rbpsw * lnw + ModelParameters.Rbpsnf * lnnf );
-                    Parameters.Rbpd = Math.Exp( Math.Log(ModelParameters.Rbpd0) + ModelParameters.Rbpdl * lnl +
-                                             ModelParameters.Rbpdw * lnw + ModelParameters.Rbpdnf * lnnf );
+                    Parameters.Rbpd = new GivenParameter<double>(Math.Exp( Math.Log(ModelParameters.Rbpd0) + ModelParameters.Rbpdl * lnl +
+                                             ModelParameters.Rbpdw * lnw + ModelParameters.Rbpdnf * lnnf ), Parameters.Rbpd.Given);
                            */
-                    Parameters.Rbps = ModelParameters.Rbps0 * Math.Exp(ModelParameters.Rbpsl * lnl +
-                               ModelParameters.Rbpsw * lnw + ModelParameters.Rbpsnf * lnnf);
-                    Parameters.Rbpd = ModelParameters.Rbpd0 * Math.Exp(ModelParameters.Rbpdl * lnl +
-                                             ModelParameters.Rbpdw * lnw + ModelParameters.Rbpdnf * lnnf);
+                    Parameters.Rbps = new GivenParameter<double>(ModelParameters.Rbps0 * Math.Exp(ModelParameters.Rbpsl * lnl +
+                               ModelParameters.Rbpsw * lnw + ModelParameters.Rbpsnf * lnnf), Parameters.Rbps.Given);
+                    Parameters.Rbpd = new GivenParameter<double>(ModelParameters.Rbpd0 * Math.Exp(ModelParameters.Rbpdl * lnl +
+                                             ModelParameters.Rbpdw * lnw + ModelParameters.Rbpdnf * lnnf), Parameters.Rbpd.Given);
 
                 }
 
@@ -1650,7 +1689,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                 rbpby = ModelParameters.Rbpby0 * Math.Exp(ModelParameters.Rbpbyl * lnl +
                           ModelParameters.Rbpbyw * lnw + ModelParameters.Rbpbynf * lnnf);
 
-                Parameters.Rbpb = rbpbx * rbpby / (rbpbx + rbpby);
+                Parameters.Rbpb = new GivenParameter<double>(rbpbx * rbpby / (rbpbx + rbpby), Parameters.Rbpb.Given);
             }
 
             if ((Parameters.RbodyMod.Value == 1) || ((Parameters.RbodyMod.Value == 2) && (bodymode == 5)))
@@ -1836,29 +1875,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             }
 
             /* Processing S/D resistance and conductance below */
-            // 20220724 - merged setup and temperature-dependent code - Sven Boulanger
-            bool createNode = false;
-            if ((ModelParameters.RdsMod != 0) || (ModelParameters.TnoiMod == 1 && (this is INoiseBehavior)))
-            {
-                createNode = true;
-            }
-            else if (ModelParameters.SheetResistance > 0)
-            {
-                if (Parameters.DrainSquares.Given && Parameters.DrainSquares > 0)
-                {
-                    createNode = true;
-                }
-                else if (!Parameters.DrainSquares.Given && (Parameters.RgeoMod != 0))
-                {
-                    BSIM4RdseffGeo(Parameters.Nf * Parameters.M, Parameters.GeoMod,
-                            Parameters.RgeoMod, Parameters.Min,
-                            Parameters.W, ModelParameters.SheetResistance,
-                            DMCGeff, DMCIeff, DMDGeff, 0, out var Rtot);
-                    if (Rtot > 0)
-                        createNode = true;
-                }
-            }
-            if (createNode)
+            if (HasDrainNode)
             {
                 this._drainConductance = 0.0;
                 if (Parameters.DrainSquares.Given)
@@ -1892,27 +1909,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                 this._drainConductance = 0.0;
             }
 
-            createNode = false;
-            if ((ModelParameters.RdsMod != 0) || (ModelParameters.TnoiMod == 1 && (this is INoiseBehavior)))
-            {
-                createNode = true;
-            } else if (ModelParameters.SheetResistance > 0)
-            {
-                if (Parameters.SourceSquares.Given && Parameters.SourceSquares > 0)
-                {
-                    createNode = true;
-                }
-                else if (!Parameters.SourceSquares.Given && (Parameters.RgeoMod != 0))
-                {
-                    BSIM4RdseffGeo(Parameters.Nf * Parameters.M, Parameters.GeoMod,
-                            Parameters.RgeoMod, Parameters.Min,
-                            Parameters.W, ModelParameters.SheetResistance,
-                            DMCGeff, DMCIeff, DMDGeff, 1, out var Rtot);
-                    if (Rtot > 0)
-                        createNode = true;
-                }
-            }
-            if (createNode)
+            if (HasSourceNode)
             {
                 this._sourceConductance = 0.0;
                 if (Parameters.SourceSquares.Given)
@@ -2111,7 +2108,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             /*IBM TAT*/
             if (ModelParameters.Jtweff < 0.0)
             {
-                ModelParameters.Jtweff = 0.0;
+                ModelParameters.Jtweff = new GivenParameter<double>(0.0, ModelParameters.Jtweff.Given);
                 SpiceSharpWarning.Warning(this, "TAT width dependence effect is negative. Jtweff is clamped to zero.");
             }
             T11 = Math.Sqrt(ModelParameters.Jtweff / Param.BSIM4weffCJ) + 1.0;
@@ -2490,7 +2487,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             }
             if ((Parameters.Ngcon != 1.0) && (Parameters.Ngcon != 2.0))
             {
-                Parameters.Ngcon = 1.0;
+                Parameters.Ngcon = new GivenParameter<double>(1.0, Parameters.Ngcon.Given);
                 words.Add("Warning: Ngcon must be equal to one or two; reset to 1.0.");
             }
 
@@ -2896,17 +2893,17 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             if (ModelParameters.Cgdo < 0.0)
             {
                 words.Add("Warning: cgdo = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Cgdo));
-                ModelParameters.Cgdo = 0.0;
+                ModelParameters.Cgdo = new GivenParameter<double>(0.0, ModelParameters.Cgdo.Given);
             }
             if (ModelParameters.Cgso < 0.0)
             {
                 words.Add("Warning: cgso = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Cgso));
-                ModelParameters.Cgso = 0.0;
+                ModelParameters.Cgso = new GivenParameter<double>(0.0, ModelParameters.Cgso.Given);
             }
             if (ModelParameters.Cgbo < 0.0)
             {
                 words.Add("Warning: cgbo = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Cgbo));
-                ModelParameters.Cgbo = 0.0;
+                ModelParameters.Cgbo = new GivenParameter<double>(0.0, ModelParameters.Cgbo.Given);
             }
             if (ModelParameters.TnoiMod.Value == 1)
             {
@@ -2921,23 +2918,23 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                     if (ModelParameters.Tnoia < 0.0)
                     {
                         words.Add("Warning: tnoia = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Tnoia));
-                        ModelParameters.Tnoia = 0.0;
+                        ModelParameters.Tnoia = new GivenParameter<double>(0.0, ModelParameters.Tnoia.Given);
                     }
                     if (ModelParameters.Tnoib < 0.0)
                     {
                         words.Add("Warning: tnoib = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Tnoib));
-                        ModelParameters.Tnoib = 0.0;
+                        ModelParameters.Tnoib = new GivenParameter<double>(0.0, ModelParameters.Tnoib.Given);
                     }
 
                     if (ModelParameters.Rnoia < 0.0)
                     {
                         words.Add("Warning: rnoia = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Rnoia));
-                        ModelParameters.Rnoia = 0.0;
+                        ModelParameters.Rnoia = new GivenParameter<double>(0.0, ModelParameters.Rnoia.Given);
                     }
                     if (ModelParameters.Rnoib < 0.0)
                     {
                         words.Add("Warning: rnoib = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Rnoib));
-                        ModelParameters.Rnoib = 0.0;
+                        ModelParameters.Rnoib = new GivenParameter<double>(0.0, ModelParameters.Rnoib.Given);
                     }
                 }
 
@@ -2947,12 +2944,12 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                     if (ModelParameters.Tnoic < 0.0)
                     {
                         words.Add("Warning: tnoic = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Tnoic));
-                        ModelParameters.Tnoic = 0.0;
+                        ModelParameters.Tnoic = new GivenParameter<double>(0.0, ModelParameters.Tnoic.Given);
                     }
                     if (ModelParameters.Rnoic < 0.0)
                     {
                         words.Add("Warning: rnoic = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Rnoic));
-                        ModelParameters.Rnoic = 0.0;
+                        ModelParameters.Rnoic = new GivenParameter<double>(0.0, ModelParameters.Rnoic.Given);
                     }
                 }
             }
@@ -2963,22 +2960,22 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                     if (ModelParameters.Tnoia < 0.0)
                     {
                         words.Add("Warning: tnoia = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Tnoia));
-                        ModelParameters.Tnoia = 0.0;
+                        ModelParameters.Tnoia = new GivenParameter<double>(0.0, ModelParameters.Tnoia.Given);
                     }
                     if (ModelParameters.Tnoib < 0.0)
                     {
                         words.Add("Warning: tnoib = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Tnoib));
-                        ModelParameters.Tnoib = 0.0;
+                        ModelParameters.Tnoib = new GivenParameter<double>(0.0, ModelParameters.Tnoib.Given);
                     }
                     if (ModelParameters.Rnoia < 0.0)
                     {
                         words.Add("Warning: rnoia = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Rnoia));
-                        ModelParameters.Rnoia = 0.0;
+                        ModelParameters.Rnoia = new GivenParameter<double>(0.0, ModelParameters.Rnoia.Given);
                     }
                     if (ModelParameters.Rnoib < 0.0)
                     {
                         words.Add("Warning: rnoib = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Rnoib));
-                        ModelParameters.Rnoib = 0.0;
+                        ModelParameters.Rnoib = new GivenParameter<double>(0.0, ModelParameters.Rnoib.Given);
                     }
                 }
             }
@@ -2987,7 +2984,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             if (ModelParameters.SjctEmissionCoeff < 0.1)
             {
                 words.Add("Warning: Njs = {0:g} is less than 0.1. Setting Njs to 0.1.".FormatString(ModelParameters.SjctEmissionCoeff));
-                ModelParameters.SjctEmissionCoeff = 0.1;
+                ModelParameters.SjctEmissionCoeff = new GivenParameter<double>(0.1, ModelParameters.SjctEmissionCoeff.Given);
             }
             else if (ModelParameters.SjctEmissionCoeff < 0.7)
             {
@@ -2996,7 +2993,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             if (ModelParameters.DjctEmissionCoeff < 0.1)
             {
                 words.Add("Warning: Njd = {0:g} is less than 0.1. Setting Njd to 0.1.".FormatString(ModelParameters.DjctEmissionCoeff));
-                ModelParameters.DjctEmissionCoeff = 0.1;
+                ModelParameters.DjctEmissionCoeff = new GivenParameter<double>(0.1, ModelParameters.DjctEmissionCoeff.Given);
             }
             else if (ModelParameters.DjctEmissionCoeff < 0.7)
             {
@@ -3032,67 +3029,67 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             if (ModelParameters.Ntnoi < 0.0)
             {
                 words.Add("Warning: ntnoi = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Ntnoi));
-                ModelParameters.Ntnoi = 0.0;
+                ModelParameters.Ntnoi = new GivenParameter<double>(0.0, ModelParameters.Ntnoi.Given);
             }
 
             /* diode model */
             if (ModelParameters.SbulkJctBotGradingCoeff >= 0.99)
             {
                 words.Add("Warning: MJS = {0:g} is too big. Set to 0.99.".FormatString(ModelParameters.SbulkJctBotGradingCoeff));
-                ModelParameters.SbulkJctBotGradingCoeff = 0.99;
+                ModelParameters.SbulkJctBotGradingCoeff = new GivenParameter<double>(0.99, ModelParameters.SbulkJctBotGradingCoeff.Given);
             }
             if (ModelParameters.SbulkJctSideGradingCoeff >= 0.99)
             {
                 words.Add("Warning: MJSWS = {0:g} is too big. Set to 0.99.".FormatString(ModelParameters.SbulkJctSideGradingCoeff));
-                ModelParameters.SbulkJctSideGradingCoeff = 0.99;
+                ModelParameters.SbulkJctSideGradingCoeff = new GivenParameter<double>(0.99, ModelParameters.SbulkJctSideGradingCoeff.Given);
             }
             if (ModelParameters.SbulkJctGateSideGradingCoeff >= 0.99)
             {
                 words.Add("Warning: MJSWGS = {0:g} is too big. Set to 0.99.".FormatString(ModelParameters.SbulkJctGateSideGradingCoeff));
-                ModelParameters.SbulkJctGateSideGradingCoeff = 0.99;
+                ModelParameters.SbulkJctGateSideGradingCoeff = new GivenParameter<double>(0.99, ModelParameters.SbulkJctGateSideGradingCoeff.Given);
             }
 
             if (ModelParameters.DbulkJctBotGradingCoeff >= 0.99)
             {
                 words.Add("Warning: MJD = {0:g} is too big. Set to 0.99.".FormatString(ModelParameters.DbulkJctBotGradingCoeff));
-                ModelParameters.DbulkJctBotGradingCoeff = 0.99;
+                ModelParameters.DbulkJctBotGradingCoeff = new GivenParameter<double>(0.99, ModelParameters.DbulkJctBotGradingCoeff.Given);
             }
             if (ModelParameters.DbulkJctSideGradingCoeff >= 0.99)
             {
                 words.Add("Warning: MJSWD = {0:g} is too big. Set to 0.99.".FormatString(ModelParameters.DbulkJctSideGradingCoeff));
-                ModelParameters.DbulkJctSideGradingCoeff = 0.99;
+                ModelParameters.DbulkJctSideGradingCoeff = new GivenParameter<double>(0.99, ModelParameters.DbulkJctSideGradingCoeff.Given);
             }
             if (ModelParameters.DbulkJctGateSideGradingCoeff >= 0.99)
             {
                 words.Add("Warning: MJSWGD = {0:g} is too big. Set to 0.99.".FormatString(ModelParameters.DbulkJctGateSideGradingCoeff));
-                ModelParameters.DbulkJctGateSideGradingCoeff = 0.99;
+                ModelParameters.DbulkJctGateSideGradingCoeff = new GivenParameter<double>(0.99, ModelParameters.DbulkJctGateSideGradingCoeff.Given);
             }
             if (ModelParameters.Wpemod == 1)
             {
                 if (ModelParameters.Scref <= 0.0)
                 {
                     words.Add("Warning: SCREF = {0:g} is not positive. Set to 1e-6.".FormatString(ModelParameters.Scref));
-                    ModelParameters.Scref = 1e-6;
+                    ModelParameters.Scref = new GivenParameter<double>(1e-6, ModelParameters.Scref.Given);
                 }
                 if (Parameters.Sca < 0.0)
                 {
                     words.Add("Warning: SCA = {0:g} is negative. Set to 0.0.".FormatString(Parameters.Sca));
-                    Parameters.Sca = 0.0;
+                    Parameters.Sca = new GivenParameter<double>(0.0, Parameters.Sca.Given);
                 }
                 if (Parameters.Scb < 0.0)
                 {
                     words.Add("Warning: SCB = {0:g} is negative. Set to 0.0.".FormatString(Parameters.Scb));
-                    Parameters.Scb = 0.0;
+                    Parameters.Scb = new GivenParameter<double>(0.0, Parameters.Scb.Given);
                 }
                 if (Parameters.Scc < 0.0)
                 {
                     words.Add("Warning: SCC = {0:g} is negative. Set to 0.0.".FormatString(Parameters.Scc));
-                    Parameters.Scc = 0.0;
+                    Parameters.Scc = new GivenParameter<double>(0.0, Parameters.Scc.Given);
                 }
                 if (Parameters.Sc < 0.0)
                 {
                     words.Add("Warning: SC = {0:g} is negative. Set to 0.0.".FormatString(Parameters.Sc));
-                    Parameters.Sc = 0.0;
+                    Parameters.Sc = new GivenParameter<double>(0.0, Parameters.Sc.Given);
                 }
             }
 
@@ -3101,11 +3098,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                 string path = ModelParameters.CheckPath;
                 if (string.IsNullOrWhiteSpace(path))
                     path = "b4v8check.log";
-                using (var writer = new StreamWriter(path))
-                {
-                    foreach (string line in words)
-                        writer.WriteLine(line);
-                }
+                CheckLog.Write(this, path, words);
             }
             return Fatal_Flag > 0;
         }

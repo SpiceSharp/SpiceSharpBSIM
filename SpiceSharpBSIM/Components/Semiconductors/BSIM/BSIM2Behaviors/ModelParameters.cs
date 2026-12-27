@@ -14,7 +14,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM2Behaviors
 
         [ParameterName("vfb"), ParameterInfo("Flat band voltage")]
         [Finite]
-        private GivenParameter<double> _vfb0 = new GivenParameter<double>(-1);
+        private GivenParameter<double> _vfb0 = new GivenParameter<double>(-1, false);
 
         [ParameterName("lvfb"), ParameterInfo("Length dependence of vfb")]
         [Finite]
@@ -26,7 +26,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM2Behaviors
 
         [ParameterName("phi"), ParameterInfo("Strong inversion surface potential")]
         [Finite]
-        private GivenParameter<double> _phi0 = new GivenParameter<double>(0.75);
+        private GivenParameter<double> _phi0 = new GivenParameter<double>(0.75, false);
 
         [ParameterName("lphi"), ParameterInfo("Length dependence of phi")]
         [Finite]
@@ -38,7 +38,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM2Behaviors
 
         [ParameterName("k1"), ParameterInfo("Bulk effect coefficient 1")]
         [Finite]
-        private GivenParameter<double> _k10 = new GivenParameter<double>(0.8);
+        private GivenParameter<double> _k10 = new GivenParameter<double>(0.8, false);
 
         [ParameterName("lk1"), ParameterInfo("Length dependence of k1")]
         [Finite]
@@ -94,7 +94,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM2Behaviors
 
         [ParameterName("mu0"), ParameterInfo("Low-field mobility, at VDS=0 VGS=VTH")]
         [Finite]
-        private GivenParameter<double> _mob00 = new GivenParameter<double>(400);
+        private GivenParameter<double> _mob00 = new GivenParameter<double>(400, false);
 
         [ParameterName("mu0b"), ParameterInfo("VBS dependence of low-field mobility")]
         [Finite]
@@ -110,7 +110,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM2Behaviors
 
         [ParameterName("mus0"), ParameterInfo("Mobility at VDS=VDD VGS=VTH")]
         [Finite, GreaterThan(0)]
-        private GivenParameter<double> _mobs00 = new GivenParameter<double>(500);
+        private GivenParameter<double> _mobs00 = new GivenParameter<double>(500, false);
 
         [ParameterName("lmus0"), ParameterInfo("Length dependence of mus0")]
         [Finite]
@@ -134,7 +134,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM2Behaviors
 
         [ParameterName("mu20"), ParameterInfo("VDS dependence of mu in tanh term")]
         [Finite]
-        private GivenParameter<double> _mob200 = new GivenParameter<double>(1.5);
+        private GivenParameter<double> _mob200 = new GivenParameter<double>(1.5, false);
 
         [ParameterName("lmu20"), ParameterInfo("Length dependence of mu20")]
         [Finite]
@@ -170,7 +170,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM2Behaviors
 
         [ParameterName("mu30"), ParameterInfo("VDS dependence of mu in linear term")]
         [Finite]
-        private GivenParameter<double> _mob300 = new GivenParameter<double>(10);
+        private GivenParameter<double> _mob300 = new GivenParameter<double>(10, false);
 
         [ParameterName("lmu30"), ParameterInfo("Length dependence of mu30")]
         [Finite]
@@ -242,7 +242,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM2Behaviors
 
         [ParameterName("ua0"), ParameterInfo("Linear VGS dependence of mobility")]
         [Finite]
-        private GivenParameter<double> _ua00 = new GivenParameter<double>(0.2);
+        private GivenParameter<double> _ua00 = new GivenParameter<double>(0.2, false);
 
         [ParameterName("lua0"), ParameterInfo("Length dependence of ua0")]
         [Finite]
@@ -290,7 +290,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM2Behaviors
 
         [ParameterName("u10"), ParameterInfo("VDS depence of mobility")]
         [Finite]
-        private GivenParameter<double> _u100 = new GivenParameter<double>(0.1);
+        private GivenParameter<double> _u100 = new GivenParameter<double>(0.1, false);
 
         [ParameterName("lu10"), ParameterInfo("Length dependence of u10")]
         [Finite]
@@ -326,7 +326,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM2Behaviors
 
         [ParameterName("n0"), ParameterInfo("Subthreshold slope at VDS=0 VBS=0")]
         [Finite]
-        private GivenParameter<double> _n00 = new GivenParameter<double>(1.4);
+        private GivenParameter<double> _n00 = new GivenParameter<double>(1.4, false);
 
         [ParameterName("ln0"), ParameterInfo("Length dependence of n0")]
         [Finite]
@@ -338,7 +338,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM2Behaviors
 
         [ParameterName("nb"), ParameterInfo("VBS dependence of n")]
         [Finite]
-        private GivenParameter<double> _nB0 = new GivenParameter<double>(0.5);
+        private GivenParameter<double> _nB0 = new GivenParameter<double>(0.5, false);
 
         [ParameterName("lnb"), ParameterInfo("Length dependence of nb")]
         [Finite]
@@ -362,7 +362,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM2Behaviors
 
         [ParameterName("vof0"), ParameterInfo("Threshold voltage offset AT VDS=0 VBS=0")]
         [Finite]
-        private GivenParameter<double> _vof00 = new GivenParameter<double>(1.8);
+        private GivenParameter<double> _vof00 = new GivenParameter<double>(1.8, false);
 
         [ParameterName("lvof0"), ParameterInfo("Length dependence of vof0")]
         [Finite]
@@ -446,7 +446,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM2Behaviors
 
         [ParameterName("vghigh"), ParameterInfo("Upper bound of the cubic spline function.")]
         [Finite]
-        private GivenParameter<double> _vghigh0 = new GivenParameter<double>(0.2);
+        private GivenParameter<double> _vghigh0 = new GivenParameter<double>(0.2, false);
 
         [ParameterName("lvghigh"), ParameterInfo("Length dependence of vghigh")]
         [Finite]
@@ -458,7 +458,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM2Behaviors
 
         [ParameterName("vglow"), ParameterInfo("Lower bound of the cubic spline function.")]
         [Finite]
-        private GivenParameter<double> _vglow0 = new GivenParameter<double>(-0.15);
+        private GivenParameter<double> _vglow0 = new GivenParameter<double>(-0.15, false);
 
         [ParameterName("lvglow"), ParameterInfo("Length dependence of vglow")]
         [Finite]
@@ -470,23 +470,23 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM2Behaviors
 
         [ParameterName("tox"), ParameterInfo("Gate oxide thickness in um")]
         [Finite, GreaterThan(0)]
-        private GivenParameter<double> _tox = new GivenParameter<double>(0.03);
+        private GivenParameter<double> _tox = new GivenParameter<double>(0.03, false);
 
         [ParameterName("temp"), ParameterInfo("Temperature in degree Celcius")]
         [Finite, GreaterThan(-Constants.CelsiusKelvin)]
-        private GivenParameter<double> _temp = new GivenParameter<double>(27);
+        private GivenParameter<double> _temp = new GivenParameter<double>(27, false);
 
         [ParameterName("vdd"), ParameterInfo("Maximum Vds")]
         [Finite]
-        private GivenParameter<double> _vdd = new GivenParameter<double>(5);
+        private GivenParameter<double> _vdd = new GivenParameter<double>(5, false);
 
         [ParameterName("vgg"), ParameterInfo("Maximum Vgs")]
         [Finite]
-        private GivenParameter<double> _vgg = new GivenParameter<double>(5);
+        private GivenParameter<double> _vgg = new GivenParameter<double>(5, false);
 
         [ParameterName("vbb"), ParameterInfo("Maximum Vbs")]
         [Finite]
-        private GivenParameter<double> _vbb = new GivenParameter<double>(5);
+        private GivenParameter<double> _vbb = new GivenParameter<double>(5, false);
 
         [ParameterName("cgso"), ParameterInfo("Gate source overlap capacitance per unit channel width (m)")]
         [Finite]
@@ -538,7 +538,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM2Behaviors
 
         [ParameterName("wdf"), ParameterInfo("Default width of source drain diffusion in um")]
         [Finite, GreaterThan(0)]
-        private GivenParameter<double> _defaultWidth = new GivenParameter<double>(10);
+        private GivenParameter<double> _defaultWidth = new GivenParameter<double>(10, false);
 
         [ParameterName("dell"), ParameterInfo("Length reduction of source drain diffusion")]
         [Finite]
@@ -550,7 +550,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM2Behaviors
 
         [ParameterName("af"), ParameterInfo("Flicker noise exponent")]
         [Finite]
-        private GivenParameter<double> _fNexp = new GivenParameter<double>(1.0);
+        private GivenParameter<double> _fNexp = new GivenParameter<double>(1.0, false);
 
         [ParameterName("nmos"), ParameterInfo("Flag to indicate NMOS")]
         public void SetNmos(bool flag = true)

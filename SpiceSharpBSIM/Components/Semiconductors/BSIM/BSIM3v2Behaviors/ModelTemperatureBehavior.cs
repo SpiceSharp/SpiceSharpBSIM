@@ -68,10 +68,10 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v2Behaviors
         private void Setup()
         {
             if (!Parameters.NqsMod.Given)
-                Parameters.NqsMod = 0;
+                Parameters.NqsMod = new GivenParameter<int>(0, Parameters.NqsMod.Given);
             else if ((Parameters.NqsMod != 0) && (Parameters.NqsMod != 1))
             {
-                Parameters.NqsMod = 0;
+                Parameters.NqsMod = new GivenParameter<int>(0, Parameters.NqsMod.Given);
                 SpiceSharpWarning.Warning(this, "Warning: nqsMod has been set to its default value: 0.");
             }
             this.Cox = 3.453133e-11 / Parameters.Tox;
@@ -145,26 +145,26 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v2Behaviors
             {
                 if (Parameters.Dlc.Given && (Parameters.Dlc > 0.0))
                 {
-                    Parameters.Cgdo = Parameters.Dlc * this.Cox
-                                     - Parameters.Cgdl;
+                    Parameters.Cgdo = new GivenParameter<double>(Parameters.Dlc * this.Cox
+                                     - Parameters.Cgdl, Parameters.Cgdo.Given);
                 }
                 else
-                    Parameters.Cgdo = 0.6 * Parameters.Xj * this.Cox;
+                    Parameters.Cgdo = new GivenParameter<double>(0.6 * Parameters.Xj * this.Cox, Parameters.Cgdo.Given);
             }
             if (!Parameters.Cgso.Given)
             {
                 if (Parameters.Dlc.Given && (Parameters.Dlc > 0.0))
                 {
-                    Parameters.Cgso = Parameters.Dlc * this.Cox
-                                     - Parameters.Cgsl;
+                    Parameters.Cgso = new GivenParameter<double>(Parameters.Dlc * this.Cox
+                                     - Parameters.Cgsl, Parameters.Cgso.Given);
                 }
                 else
-                    Parameters.Cgso = 0.6 * Parameters.Xj * this.Cox;
+                    Parameters.Cgso = new GivenParameter<double>(0.6 * Parameters.Xj * this.Cox, Parameters.Cgso.Given);
             }
 
             if (!Parameters.Cgbo.Given)
             {
-                Parameters.Cgbo = 2.0 * Parameters.Dwc * this.Cox;
+                Parameters.Cgbo = new GivenParameter<double>(2.0 * Parameters.Dwc * this.Cox, Parameters.Cgbo.Given);
             }
 
             if (!Parameters.UnitLengthGateSidewallJctCap.Given)
@@ -177,23 +177,23 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v2Behaviors
             if (!Parameters.OxideTrapDensityA.Given)
             {
                 if (Parameters.Type > 0)
-                    Parameters.OxideTrapDensityA = 1e20;
+                    Parameters.OxideTrapDensityA = new GivenParameter<double>(1e20, Parameters.OxideTrapDensityA.Given);
                 else
-                    Parameters.OxideTrapDensityA = 9.9e18;
+                    Parameters.OxideTrapDensityA = new GivenParameter<double>(9.9e18, Parameters.OxideTrapDensityA.Given);
             }
             if (!Parameters.OxideTrapDensityB.Given)
             {
                 if (Parameters.Type > 0)
-                    Parameters.OxideTrapDensityB = 5e4;
+                    Parameters.OxideTrapDensityB = new GivenParameter<double>(5e4, Parameters.OxideTrapDensityB.Given);
                 else
-                    Parameters.OxideTrapDensityB = 2.4e3;
+                    Parameters.OxideTrapDensityB = new GivenParameter<double>(2.4e3, Parameters.OxideTrapDensityB.Given);
             }
             if (!Parameters.OxideTrapDensityC.Given)
             {
                 if (Parameters.Type > 0)
-                    Parameters.OxideTrapDensityC = -1.4e-12;
+                    Parameters.OxideTrapDensityC = new GivenParameter<double>(-1.4e-12, Parameters.OxideTrapDensityC.Given);
                 else
-                    Parameters.OxideTrapDensityC = 1.4e-12;
+                    Parameters.OxideTrapDensityC = new GivenParameter<double>(1.4e-12, Parameters.OxideTrapDensityC.Given);
             }
         }
 
@@ -202,6 +202,9 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v2Behaviors
         {
             double Eg, Eg0, T0, T1;
             double delTemp, Temp, Tnom;
+            // Parameters can have changed since the last run, so derive the defaults that depend on them again
+            Setup();
+
             SizeDependParams.Clear();
 
             Temp = _temperature.Temperature;
@@ -272,7 +275,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v2Behaviors
                     case Version.BSIM3v32V322:
                     case Version.BSIM3v32V32:
                     default:
-                        Parameters.UnitAreaJctCap = 0.0;
+                        Parameters.UnitAreaJctCap = new GivenParameter<double>(0.0, Parameters.UnitAreaJctCap.Given);
                         break;
                 }
                 SpiceSharpWarning.Warning(this, "Temperature effect has caused cj to be negative. Cj is clamped to zero.");
@@ -307,7 +310,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v2Behaviors
                     case Version.BSIM3v32V322:
                     case Version.BSIM3v32V32:
                     default:
-                        Parameters.UnitLengthSidewallJctCap = 0.0;
+                        Parameters.UnitLengthSidewallJctCap = new GivenParameter<double>(0.0, Parameters.UnitLengthSidewallJctCap.Given);
                         break;
                 }
                 SpiceSharpWarning.Warning(this, "Temperature effect has caused cjsw to be negative. Cjsw is clamped to zero.");
@@ -342,7 +345,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v2Behaviors
                     case Version.BSIM3v32V322:
                     case Version.BSIM3v32V32:
                     default:
-                        Parameters.UnitLengthGateSidewallJctCap = 0.0;
+                        Parameters.UnitLengthGateSidewallJctCap = new GivenParameter<double>(0.0, Parameters.UnitLengthGateSidewallJctCap.Given);
                         break;
                 }
                 SpiceSharpWarning.Warning(this, "Temperature effect has caused cjswg to be negative. Cjswg is clamped to zero.");

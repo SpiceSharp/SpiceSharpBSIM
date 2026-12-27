@@ -61,6 +61,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v0Behaviors
                 ModelParameters = context.ModelBehaviors.GetParameterSet<ModelParameters>();
                 ModelTemperature = context.ModelBehaviors.GetValue<ModelTemperatureBehavior>();
             }
+            Setup();
         }
 
         /// <summary>
@@ -70,6 +71,20 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v0Behaviors
         {
             if (!Parameters.NqsMod.Given)
                 Parameters.NqsMod = new GivenParameter<int>(ModelParameters.NqsMod, false);
+            CalculateConductances();
+        }
+
+        /// <summary>
+        /// Calculates the drain and source conductances. They do not depend on temperature, and they
+        /// need to be known when creating the behavior, because they decide whether or not the internal
+        /// drain and source nodes exist.
+        /// </summary>
+        private void CalculateConductances()
+        {
+            double drainResistance = ModelParameters.SheetResistance * Parameters.DrainSquares;
+            _drainConductance = drainResistance > 0.0 ? 1.0 / drainResistance : 0.0;
+            double sourceResistance = ModelParameters.SheetResistance * Parameters.SourceSquares;
+            _sourceConductance = sourceResistance > 0.0 ? 1.0 / sourceResistance : 0.0;
         }
 
         /// <inheritdoc />
@@ -585,24 +600,10 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v0Behaviors
                 T2 = (T0 + 2.0 * T0 * T0);
                 Param.BSIM3v0thetaRout = Param.BSIM3v0pdibl1 * T2
                                        + Param.BSIM3v0pdibl2;
-
-                /* process source/drain series resistance */
-                this._drainConductance = ModelParameters.SheetResistance
-                                            * Parameters.DrainSquares;
-                if (this._drainConductance > 0.0)
-                    this._drainConductance = 1.0
-                                                / this._drainConductance;
-                else
-                    this._drainConductance = 0.0;
-
-                this._sourceConductance = ModelParameters.SheetResistance
-                                             * Parameters.SourceSquares;
-                if (this._sourceConductance > 0.0)
-                    this._sourceConductance = 1.0
-                                                 / this._sourceConductance;
-                else
-                    this._sourceConductance = 0.0;
             }
+
+            /* process source/drain series resistance */
+            CalculateConductances();
             this._cgso = Param.BSIM3v0cgso;
             this._cgdo = Param.BSIM3v0cgdo;
         }

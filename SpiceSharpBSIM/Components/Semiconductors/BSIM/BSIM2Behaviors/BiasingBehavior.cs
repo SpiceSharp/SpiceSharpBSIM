@@ -1,5 +1,6 @@
 using System;
 using SpiceSharp.Simulations;
+using SpiceSharp.Simulations.IntegrationMethods;
 using SpiceSharp.Behaviors;
 using SpiceSharp.Algebra;
 using SpiceSharp.Components.Semiconductors;
@@ -125,11 +126,25 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM2Behaviors
             _qg = _method?.CreateDerivative() ?? new SimpleDerivative();
             _qd = _method?.CreateDerivative() ?? new SimpleDerivative();
             _qb = _method?.CreateDerivative() ?? new SimpleDerivative();
+
+            // Limiting has to start again from the last accepted voltages when a timestep is rejected
+            _method?.RegisterState(new RestorableState<(double, double, double, double, double)>(
+                () => (Vds, Vgs, Vbs, Vbd, Von),
+                value => (Vds, Vgs, Vbs, Vbd, Von) = value));
         }
 
         /// <inheritdoc />
         public void InitializeStates()
         {
+            if (_time.UseIc)
+            {
+                // There is no operating point to start from. Internal nodes do not have a voltage yet either.
+                Vds = ModelParameters.Type * (Parameters.IcVDS.Given ? Parameters.IcVDS.Value : _drain.Value - _source.Value);
+                Vgs = ModelParameters.Type * (Parameters.IcVGS.Given ? Parameters.IcVGS.Value : _gate.Value - _source.Value);
+                Vbs = ModelParameters.Type * (Parameters.IcVBS.Given ? Parameters.IcVBS.Value : _bulk.Value - _source.Value);
+                Vbd = Vbs - Vds;
+            }
+
             InitializeTransient = true;
             ((IBiasingBehavior)this).Load();
             InitializeTransient = false;
@@ -367,6 +382,12 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM2Behaviors
                 B2Evaluate(-vds, vbd, vgd, out gm, out gds, out gmbs, out qgate,
                     out qbulk, out qsrc, out cggb, out cgsb, out cgdb, out cbgb, out cbsb, out cbdb, out csgb,
                     out cssb, out csdb, out cdrain, out von, out vdsat);
+
+                // The evaluation above gives the capacitances of the source charge, while the small-signal
+                // analyses need those of the drain charge. They follow from charge conservation.
+                cdgb = -(cggb + cbgb + csgb);
+                cddb = -(cgdb + cbdb + csdb);
+                cdsb = -(cgsb + cbsb + cssb);
             }
 
             this.Von = ModelParameters.Type * von;

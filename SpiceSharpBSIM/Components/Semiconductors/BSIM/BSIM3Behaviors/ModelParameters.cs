@@ -15,19 +15,19 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
         public string CheckPath { get; set; } = "b3v3check.log";
 
         [ParameterName("mobmod"), ParameterInfo("Mobility model selector")]
-        private GivenParameter<int> _mobMod = new GivenParameter<int>(1);
+        private GivenParameter<int> _mobMod = new GivenParameter<int>(1, false);
 
         [ParameterName("binunit"), ParameterInfo("Bin  unit  selector")]
-        private GivenParameter<int> _binUnit = new GivenParameter<int>(1);
+        private GivenParameter<int> _binUnit = new GivenParameter<int>(1, false);
 
         [ParameterName("paramchk"), ParameterInfo("Model parameter checking selector")]
         private GivenParameter<int> _paramChk = new GivenParameter<int>();
 
         [ParameterName("capmod"), ParameterInfo("Capacitance model selector")]
-        private GivenParameter<int> _capMod = new GivenParameter<int>(3);
+        private GivenParameter<int> _capMod = new GivenParameter<int>(3, false);
 
         [ParameterName("noimod"), ParameterInfo("Noise model selector")]
-        private GivenParameter<int> _noiMod = new GivenParameter<int>(1);
+        private GivenParameter<int> _noiMod = new GivenParameter<int>(1, false);
 
         [ParameterName("nqsmod"), ParameterInfo("Non-quasi-static model selector")]
         private GivenParameter<int> _nqsMod = new GivenParameter<int>();
@@ -47,7 +47,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("tox"), ParameterInfo("Gate oxide thickness in meters")]
 		[Finite]
-        private GivenParameter<double> _tox = new GivenParameter<double>(1.5e-08);
+        private GivenParameter<double> _tox = new GivenParameter<double>(1.5e-08, false);
 
         [ParameterName("toxm"), ParameterInfo("Gate oxide thickness used in extraction")]
 		[Finite]
@@ -55,7 +55,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("cdsc"), ParameterInfo("Drain/Source and channel coupling capacitance", Units = "Q/V/m^2")]
 		[Finite]
-        private GivenParameter<double> _cdsc = new GivenParameter<double>(0.00024);
+        private GivenParameter<double> _cdsc = new GivenParameter<double>(0.00024, false);
 
         [ParameterName("cdscb"), ParameterInfo("Body-bias dependence of cdsc", Units = "Q/V/m^2")]
 		[Finite]
@@ -71,19 +71,19 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("nfactor"), ParameterInfo("Subthreshold swing Coefficient")]
 		[Finite]
-        private GivenParameter<double> _nfactor = new GivenParameter<double>(1);
+        private GivenParameter<double> _nfactor = new GivenParameter<double>(1, false);
 
         [ParameterName("xj"), ParameterInfo("Junction depth in meters")]
 		[Finite]
-        private GivenParameter<double> _xj = new GivenParameter<double>(1.5e-07);
+        private GivenParameter<double> _xj = new GivenParameter<double>(1.5e-07, false);
 
         [ParameterName("vsat"), ParameterInfo("Saturation velocity at tnom", Units = "m/s")]
 		[Finite]
-        private GivenParameter<double> _vsat = new GivenParameter<double>(80000);
+        private GivenParameter<double> _vsat = new GivenParameter<double>(80000, false);
 
         [ParameterName("a0"), ParameterInfo("Non-uniform depletion width effect coefficient.")]
 		[Finite]
-        private GivenParameter<double> _a0 = new GivenParameter<double>(1);
+        private GivenParameter<double> _a0 = new GivenParameter<double>(1, false);
 
         [ParameterName("ags"), ParameterInfo("Gate bias  coefficient of Abulk.")]
 		[Finite]
@@ -95,19 +95,19 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("a2"), ParameterInfo("Non-saturation effect coefficient")]
 		[Finite]
-        private GivenParameter<double> _a2 = new GivenParameter<double>(1);
+        private GivenParameter<double> _a2 = new GivenParameter<double>(1, false);
 
         [ParameterName("at"), ParameterInfo("Temperature coefficient of vsat", Units = "m/s")]
 		[Finite]
-        private GivenParameter<double> _at = new GivenParameter<double>(33000);
+        private GivenParameter<double> _at = new GivenParameter<double>(33000, false);
 
         [ParameterName("keta"), ParameterInfo("Body-bias coefficient of non-uniform depletion width effect.", Units = "1/V")]
 		[Finite]
-        private GivenParameter<double> _keta = new GivenParameter<double>(-0.047);
+        private GivenParameter<double> _keta = new GivenParameter<double>(-0.047, false);
 
         [ParameterName("nsub"), ParameterInfo("Substrate doping concentration", Units = "1/cm^3")]
 		[Finite]
-        private GivenParameter<double> _nsub = new GivenParameter<double>(6e+16);
+        private GivenParameter<double> _nsub = new GivenParameter<double>(6e+16, false);
 
         [ParameterName("nch"), ParameterInfo("Channel doping concentration", Units = "1/cm^3")]
 		[Finite]
@@ -123,7 +123,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
                     _npeak = value;
             }
         }
-        private GivenParameter<double> _npeak = new GivenParameter<double>(1.7e+17);
+        private GivenParameter<double> _npeak = new GivenParameter<double>(1.7e+17, false);
 
         [ParameterName("ngate"), ParameterInfo("Poly-gate doping concentration", Units = "1/cm^3")]
 		[Finite]
@@ -155,11 +155,11 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("vbm"), ParameterInfo("Maximum body voltage")]
 		[Finite]
-        private GivenParameter<double> _vbm = new GivenParameter<double>(-3);
+        private GivenParameter<double> _vbm = new GivenParameter<double>(-3, false);
 
         [ParameterName("xt"), ParameterInfo("Doping depth")]
 		[Finite]
-        private GivenParameter<double> _xt = new GivenParameter<double>(1.55e-07);
+        private GivenParameter<double> _xt = new GivenParameter<double>(1.55e-07, false);
 
         [ParameterName("k1"), ParameterInfo("Bulk effect coefficient 1")]
 		[Finite]
@@ -167,7 +167,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("kt1"), ParameterInfo("Temperature coefficient of Vth", Units = "V")]
 		[Finite]
-        private GivenParameter<double> _kt1 = new GivenParameter<double>(-0.11);
+        private GivenParameter<double> _kt1 = new GivenParameter<double>(-0.11, false);
 
         [ParameterName("kt1l"), ParameterInfo("Temperature coefficient of Vth", Units = "V*m")]
 		[Finite]
@@ -175,7 +175,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("kt2"), ParameterInfo("Body-coefficient of kt1")]
 		[Finite]
-        private GivenParameter<double> _kt2 = new GivenParameter<double>(0.022);
+        private GivenParameter<double> _kt2 = new GivenParameter<double>(0.022, false);
 
         [ParameterName("k2"), ParameterInfo("Bulk effect coefficient 2")]
 		[Finite]
@@ -183,7 +183,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("k3"), ParameterInfo("Narrow width effect coefficient")]
 		[Finite]
-        private GivenParameter<double> _k3 = new GivenParameter<double>(80);
+        private GivenParameter<double> _k3 = new GivenParameter<double>(80, false);
 
         [ParameterName("k3b"), ParameterInfo("Body effect coefficient of k3")]
 		[Finite]
@@ -191,23 +191,23 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("nlx"), ParameterInfo("Lateral non-uniform doping effect")]
 		[Finite]
-        private GivenParameter<double> _nlx = new GivenParameter<double>(1.74e-07);
+        private GivenParameter<double> _nlx = new GivenParameter<double>(1.74e-07, false);
 
         [ParameterName("w0"), ParameterInfo("Narrow width effect parameter")]
 		[Finite]
-        private GivenParameter<double> _w0 = new GivenParameter<double>(2.5e-06);
+        private GivenParameter<double> _w0 = new GivenParameter<double>(2.5e-06, false);
 
         [ParameterName("dvt0"), ParameterInfo("Short channel effect coeff. 0")]
 		[Finite]
-        private GivenParameter<double> _dvt0 = new GivenParameter<double>(2.2);
+        private GivenParameter<double> _dvt0 = new GivenParameter<double>(2.2, false);
 
         [ParameterName("dvt1"), ParameterInfo("Short channel effect coeff. 1")]
 		[Finite]
-        private GivenParameter<double> _dvt1 = new GivenParameter<double>(0.53);
+        private GivenParameter<double> _dvt1 = new GivenParameter<double>(0.53, false);
 
         [ParameterName("dvt2"), ParameterInfo("Short channel effect coeff. 2", Units = "1/V")]
 		[Finite]
-        private GivenParameter<double> _dvt2 = new GivenParameter<double>(-0.032);
+        private GivenParameter<double> _dvt2 = new GivenParameter<double>(-0.032, false);
 
         [ParameterName("dvt0w"), ParameterInfo("Narrow Width coeff. 0")]
 		[Finite]
@@ -215,15 +215,15 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("dvt1w"), ParameterInfo("Narrow Width effect coeff. 1")]
 		[Finite]
-        private GivenParameter<double> _dvt1w = new GivenParameter<double>(5300000);
+        private GivenParameter<double> _dvt1w = new GivenParameter<double>(5300000, false);
 
         [ParameterName("dvt2w"), ParameterInfo("Narrow Width effect coeff. 2")]
 		[Finite]
-        private GivenParameter<double> _dvt2w = new GivenParameter<double>(-0.032);
+        private GivenParameter<double> _dvt2w = new GivenParameter<double>(-0.032, false);
 
         [ParameterName("drout"), ParameterInfo("DIBL coefficient of output resistance")]
 		[Finite]
-        private GivenParameter<double> _drout = new GivenParameter<double>(0.56);
+        private GivenParameter<double> _drout = new GivenParameter<double>(0.56, false);
 
         [ParameterName("dsub"), ParameterInfo("DIBL coefficient in the subthreshold region")]
 		[Finite]
@@ -235,19 +235,19 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("ua"), ParameterInfo("Linear gate dependence of mobility", Units = "m/V")]
 		[Finite]
-        private GivenParameter<double> _ua = new GivenParameter<double>(2.25e-09);
+        private GivenParameter<double> _ua = new GivenParameter<double>(2.25e-09, false);
 
         [ParameterName("ua1"), ParameterInfo("Temperature coefficient of ua", Units = "m/V")]
 		[Finite]
-        private GivenParameter<double> _ua1 = new GivenParameter<double>(4.31e-09);
+        private GivenParameter<double> _ua1 = new GivenParameter<double>(4.31e-09, false);
 
         [ParameterName("ub"), ParameterInfo("Quadratic gate dependence of mobility", Units = "(m/V)^2")]
 		[Finite]
-        private GivenParameter<double> _ub = new GivenParameter<double>(5.87e-19);
+        private GivenParameter<double> _ub = new GivenParameter<double>(5.87e-19, false);
 
         [ParameterName("ub1"), ParameterInfo("Temperature coefficient of ub", Units = "(m/V)^2")]
 		[Finite]
-        private GivenParameter<double> _ub1 = new GivenParameter<double>(-7.61e-18);
+        private GivenParameter<double> _ub1 = new GivenParameter<double>(-7.61e-18, false);
 
         [ParameterName("uc"), ParameterInfo("Body-bias dependence of mobility")]
 		[Finite]
@@ -263,15 +263,15 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("ute"), ParameterInfo("Temperature coefficient of mobility")]
 		[Finite]
-        private GivenParameter<double> _ute = new GivenParameter<double>(-1.5);
+        private GivenParameter<double> _ute = new GivenParameter<double>(-1.5, false);
 
         [ParameterName("voff"), ParameterInfo("Threshold voltage offset")]
 		[Finite]
-        private GivenParameter<double> _voff = new GivenParameter<double>(-0.08);
+        private GivenParameter<double> _voff = new GivenParameter<double>(-0.08, false);
 
         [ParameterName("delta"), ParameterInfo("Effective Vds parameter")]
 		[Finite]
-        private GivenParameter<double> _delta = new GivenParameter<double>(0.01);
+        private GivenParameter<double> _delta = new GivenParameter<double>(0.01, false);
 
         [ParameterName("rdsw"), ParameterInfo("Source-drain resistance per width")]
 		[Finite]
@@ -291,23 +291,23 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("eta0"), ParameterInfo("Subthreshold region DIBL coefficient")]
 		[Finite]
-        private GivenParameter<double> _eta0 = new GivenParameter<double>(0.08);
+        private GivenParameter<double> _eta0 = new GivenParameter<double>(0.08, false);
 
         [ParameterName("etab"), ParameterInfo("Subthreshold region DIBL coefficient", Units = "1/V")]
 		[Finite]
-        private GivenParameter<double> _etab = new GivenParameter<double>(-0.07);
+        private GivenParameter<double> _etab = new GivenParameter<double>(-0.07, false);
 
         [ParameterName("pclm"), ParameterInfo("Channel length modulation Coefficient")]
 		[Finite]
-        private GivenParameter<double> _pclm = new GivenParameter<double>(1.3);
+        private GivenParameter<double> _pclm = new GivenParameter<double>(1.3, false);
 
         [ParameterName("pdiblc1"), ParameterInfo("Drain-induced barrier lowering coefficient")]
 		[Finite]
-        private GivenParameter<double> _pdibl1 = new GivenParameter<double>(0.39);
+        private GivenParameter<double> _pdibl1 = new GivenParameter<double>(0.39, false);
 
         [ParameterName("pdiblc2"), ParameterInfo("Drain-induced barrier lowering coefficient")]
 		[Finite]
-        private GivenParameter<double> _pdibl2 = new GivenParameter<double>(0.0086);
+        private GivenParameter<double> _pdibl2 = new GivenParameter<double>(0.0086, false);
 
         [ParameterName("pdiblcb"), ParameterInfo("Body-effect on drain-induced barrier lowering", Units = "1/V")]
 		[Finite]
@@ -315,11 +315,11 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("pscbe1"), ParameterInfo("Substrate current body-effect coefficient")]
 		[Finite]
-        private GivenParameter<double> _pscbe1 = new GivenParameter<double>(424000000);
+        private GivenParameter<double> _pscbe1 = new GivenParameter<double>(424000000, false);
 
         [ParameterName("pscbe2"), ParameterInfo("Substrate current body-effect coefficient")]
 		[Finite]
-        private GivenParameter<double> _pscbe2 = new GivenParameter<double>(1e-05);
+        private GivenParameter<double> _pscbe2 = new GivenParameter<double>(1e-05, false);
 
         [ParameterName("pvag"), ParameterInfo("Gate dependence of output resistance parameter")]
 		[Finite]
@@ -327,7 +327,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("wr"), ParameterInfo("Width dependence of rds")]
 		[Finite]
-        private GivenParameter<double> _wr = new GivenParameter<double>(1);
+        private GivenParameter<double> _wr = new GivenParameter<double>(1, false);
 
         [ParameterName("dwg"), ParameterInfo("Width reduction parameter")]
 		[Finite]
@@ -355,11 +355,11 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("beta0"), ParameterInfo("substrate current model parameter")]
 		[Finite]
-        private GivenParameter<double> _beta0 = new GivenParameter<double>(30);
+        private GivenParameter<double> _beta0 = new GivenParameter<double>(30, false);
 
         [ParameterName("ijth"), ParameterInfo("Diode limiting current", Units = "A")]
 		[Finite]
-        private GivenParameter<double> _ijth = new GivenParameter<double>(0.1);
+        private GivenParameter<double> _ijth = new GivenParameter<double>(0.1, false);
 
         [ParameterName("vfb"), ParameterInfo("Flat Band Voltage")]
 		[Finite]
@@ -367,7 +367,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("elm"), ParameterInfo("Non-quasi-static Elmore Constant Parameter")]
 		[Finite]
-        private GivenParameter<double> _elm = new GivenParameter<double>(5);
+        private GivenParameter<double> _elm = new GivenParameter<double>(5, false);
 
         [ParameterName("cgsl"), ParameterInfo("New C-V model parameter")]
 		[Finite]
@@ -379,7 +379,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("ckappa"), ParameterInfo("New C-V model parameter")]
 		[Finite]
-        private GivenParameter<double> _ckappa = new GivenParameter<double>(0.6);
+        private GivenParameter<double> _ckappa = new GivenParameter<double>(0.6, false);
 
         [ParameterName("cf"), ParameterInfo("Fringe capacitance parameter")]
 		[Finite]
@@ -387,11 +387,11 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("clc"), ParameterInfo("Vdsat parameter for C-V model")]
 		[Finite]
-        private GivenParameter<double> _clc = new GivenParameter<double>(1e-07);
+        private GivenParameter<double> _clc = new GivenParameter<double>(1e-07, false);
 
         [ParameterName("cle"), ParameterInfo("Vdsat parameter for C-V model")]
 		[Finite]
-        private GivenParameter<double> _cle = new GivenParameter<double>(0.6);
+        private GivenParameter<double> _cle = new GivenParameter<double>(0.6, false);
 
         [ParameterName("dwc"), ParameterInfo("Delta W for C-V model")]
 		[Finite]
@@ -403,19 +403,19 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("vfbcv"), ParameterInfo("Flat Band Voltage parameter for capmod=0 only")]
 		[Finite]
-        private GivenParameter<double> _vfbcv = new GivenParameter<double>(-1);
+        private GivenParameter<double> _vfbcv = new GivenParameter<double>(-1, false);
 
         [ParameterName("acde"), ParameterInfo("Exponential coefficient for finite charge thickness")]
 		[Finite]
-        private GivenParameter<double> _acde = new GivenParameter<double>(1);
+        private GivenParameter<double> _acde = new GivenParameter<double>(1, false);
 
         [ParameterName("moin"), ParameterInfo("Coefficient for gate-bias dependent surface potential")]
 		[Finite]
-        private GivenParameter<double> _moin = new GivenParameter<double>(15);
+        private GivenParameter<double> _moin = new GivenParameter<double>(15, false);
 
         [ParameterName("noff"), ParameterInfo("C-V turn-on/off parameter")]
 		[Finite]
-        private GivenParameter<double> _noff = new GivenParameter<double>(1);
+        private GivenParameter<double> _noff = new GivenParameter<double>(1, false);
 
         [ParameterName("voffcv"), ParameterInfo("C-V lateral-shift parameter")]
 		[Finite]
@@ -475,7 +475,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("wmlt"), ParameterInfo("ACM Parameter: Width shrink factor")]
 		[Finite]
-        private GivenParameter<double> _wmlt = new GivenParameter<double>(1);
+        private GivenParameter<double> _wmlt = new GivenParameter<double>(1, false);
 
         [ParameterName("lcdsc"), ParameterInfo("Length dependence of cdsc")]
 		[Finite]
@@ -1567,7 +1567,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("js"), ParameterInfo("Source/drain junction reverse saturation current density")]
 		[Finite]
-        private GivenParameter<double> _jctSatCurDensity = new GivenParameter<double>(0.0001);
+        private GivenParameter<double> _jctSatCurDensity = new GivenParameter<double>(0.0001, false);
 
         [ParameterName("jsw"), ParameterInfo("Sidewall junction reverse saturation current density")]
 		[Finite]
@@ -1575,31 +1575,31 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("pb"), ParameterInfo("Source/drain junction built-in potential")]
 		[Finite, LowerLimit(0.1)]
-        private GivenParameter<double> _bulkJctPotential = new GivenParameter<double>(1);
+        private GivenParameter<double> _bulkJctPotential = new GivenParameter<double>(1, false);
 
         [ParameterName("mj"), ParameterInfo("Source/drain bottom junction capacitance grading coefficient")]
 		[Finite]
-        private GivenParameter<double> _bulkJctBotGradingCoeff = new GivenParameter<double>(0.5);
+        private GivenParameter<double> _bulkJctBotGradingCoeff = new GivenParameter<double>(0.5, false);
 
         [ParameterName("pbsw"), ParameterInfo("Source/drain sidewall junction capacitance built in potential")]
 		[Finite, LowerLimit(0.1)]
-        private GivenParameter<double> _sidewallJctPotential = new GivenParameter<double>(1);
+        private GivenParameter<double> _sidewallJctPotential = new GivenParameter<double>(1, false);
 
         [ParameterName("mjsw"), ParameterInfo("Source/drain sidewall junction capacitance grading coefficient")]
 		[Finite]
-        private GivenParameter<double> _bulkJctSideGradingCoeff = new GivenParameter<double>(0.33);
+        private GivenParameter<double> _bulkJctSideGradingCoeff = new GivenParameter<double>(0.33, false);
 
         [ParameterName("cj"), ParameterInfo("Source/drain bottom junction capacitance per unit area")]
 		[Finite]
-        private GivenParameter<double> _unitAreaJctCap = new GivenParameter<double>(0.0005);
+        private GivenParameter<double> _unitAreaJctCap = new GivenParameter<double>(0.0005, false);
 
         [ParameterName("cjsw"), ParameterInfo("Source/drain sidewall junction capacitance per unit periphery")]
 		[Finite]
-        private GivenParameter<double> _unitLengthSidewallJctCap = new GivenParameter<double>(5e-10);
+        private GivenParameter<double> _unitLengthSidewallJctCap = new GivenParameter<double>(5e-10, false);
 
         [ParameterName("nj"), ParameterInfo("Source/drain junction emission coefficient")]
 		[Finite]
-        private GivenParameter<double> _jctEmissionCoeff = new GivenParameter<double>(1);
+        private GivenParameter<double> _jctEmissionCoeff = new GivenParameter<double>(1, false);
 
         [ParameterName("pbswg"), ParameterInfo("Source/drain (gate side) sidewall junction capacitance built in potential")]
 		[Finite, LowerLimit(0.1)]
@@ -1615,7 +1615,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("xti"), ParameterInfo("Junction current temperature exponent")]
 		[Finite]
-        private GivenParameter<double> _jctTempExponent = new GivenParameter<double>(3);
+        private GivenParameter<double> _jctTempExponent = new GivenParameter<double>(3, false);
 
         [ParameterName("lintnoi"), ParameterInfo("lint offset for noise calculation", Units = "m")]
 		[Finite]
@@ -1635,7 +1635,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("lln"), ParameterInfo("Length reduction parameter")]
 		[Finite]
-        private GivenParameter<double> _lln = new GivenParameter<double>(1);
+        private GivenParameter<double> _lln = new GivenParameter<double>(1, false);
 
         [ParameterName("lw"), ParameterInfo("Length reduction parameter")]
 		[Finite]
@@ -1647,7 +1647,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("lwn"), ParameterInfo("Length reduction parameter")]
 		[Finite]
-        private GivenParameter<double> _lwn = new GivenParameter<double>(1);
+        private GivenParameter<double> _lwn = new GivenParameter<double>(1, false);
 
         [ParameterName("lwl"), ParameterInfo("Length reduction parameter")]
 		[Finite]
@@ -1663,7 +1663,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("lmax"), ParameterInfo("Maximum length for the model")]
 		[Finite]
-        private GivenParameter<double> _lmax = new GivenParameter<double>(1);
+        private GivenParameter<double> _lmax = new GivenParameter<double>(1, false);
 
         [ParameterName("wint"), ParameterInfo("Width reduction parameter")]
 		[Finite]
@@ -1679,7 +1679,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("wln"), ParameterInfo("Width reduction parameter")]
 		[Finite]
-        private GivenParameter<double> _wln = new GivenParameter<double>(1);
+        private GivenParameter<double> _wln = new GivenParameter<double>(1, false);
 
         [ParameterName("ww"), ParameterInfo("Width reduction parameter")]
 		[Finite]
@@ -1691,7 +1691,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("wwn"), ParameterInfo("Width reduction parameter")]
 		[Finite]
-        private GivenParameter<double> _wwn = new GivenParameter<double>(1);
+        private GivenParameter<double> _wwn = new GivenParameter<double>(1, false);
 
         [ParameterName("wwl"), ParameterInfo("Width reduction parameter")]
 		[Finite]
@@ -1707,7 +1707,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("wmax"), ParameterInfo("Maximum width for the model")]
 		[Finite]
-        private GivenParameter<double> _wmax = new GivenParameter<double>(1);
+        private GivenParameter<double> _wmax = new GivenParameter<double>(1, false);
 
         [ParameterName("xl"), ParameterInfo("Length correction parameter")]
 		[Finite]
@@ -1731,15 +1731,15 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("em"), ParameterInfo("Flicker noise parameter")]
 		[Finite]
-        private GivenParameter<double> _em = new GivenParameter<double>(41000000);
+        private GivenParameter<double> _em = new GivenParameter<double>(41000000, false);
 
         [ParameterName("ef"), ParameterInfo("Flicker noise frequency exponent")]
 		[Finite]
-        private GivenParameter<double> _ef = new GivenParameter<double>(1);
+        private GivenParameter<double> _ef = new GivenParameter<double>(1, false);
 
         [ParameterName("af"), ParameterInfo("Flicker noise exponent")]
 		[Finite]
-        private GivenParameter<double> _af = new GivenParameter<double>(1);
+        private GivenParameter<double> _af = new GivenParameter<double>(1, false);
 
         [ParameterName("kf"), ParameterInfo("Flicker noise coefficient")]
 		[Finite]
@@ -1747,47 +1747,47 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
 
         [ParameterName("vgs_max"), ParameterInfo("maximum voltage G-S branch")]
 		[Finite]
-        private GivenParameter<double> _vgsMax = new GivenParameter<double>(1e+99);
+        private GivenParameter<double> _vgsMax = new GivenParameter<double>(1e+99, false);
 
         [ParameterName("vgd_max"), ParameterInfo("maximum voltage G-D branch")]
 		[Finite]
-        private GivenParameter<double> _vgdMax = new GivenParameter<double>(1e+99);
+        private GivenParameter<double> _vgdMax = new GivenParameter<double>(1e+99, false);
 
         [ParameterName("vgb_max"), ParameterInfo("maximum voltage G-B branch")]
 		[Finite]
-        private GivenParameter<double> _vgbMax = new GivenParameter<double>(1e+99);
+        private GivenParameter<double> _vgbMax = new GivenParameter<double>(1e+99, false);
 
         [ParameterName("vds_max"), ParameterInfo("maximum voltage D-S branch")]
 		[Finite]
-        private GivenParameter<double> _vdsMax = new GivenParameter<double>(1e+99);
+        private GivenParameter<double> _vdsMax = new GivenParameter<double>(1e+99, false);
 
         [ParameterName("vbs_max"), ParameterInfo("maximum voltage B-S branch")]
 		[Finite]
-        private GivenParameter<double> _vbsMax = new GivenParameter<double>(1e+99);
+        private GivenParameter<double> _vbsMax = new GivenParameter<double>(1e+99, false);
 
         [ParameterName("vbd_max"), ParameterInfo("maximum voltage B-D branch")]
 		[Finite]
-        private GivenParameter<double> _vbdMax = new GivenParameter<double>(1e+99);
+        private GivenParameter<double> _vbdMax = new GivenParameter<double>(1e+99, false);
 
         [ParameterName("vgsr_max"), ParameterInfo("maximum voltage G-S branch")]
 		[Finite]
-        private GivenParameter<double> _vgsrMax = new GivenParameter<double>(1e+99);
+        private GivenParameter<double> _vgsrMax = new GivenParameter<double>(1e+99, false);
 
         [ParameterName("vgdr_max"), ParameterInfo("maximum voltage G-D branch")]
 		[Finite]
-        private GivenParameter<double> _vgdrMax = new GivenParameter<double>(1e+99);
+        private GivenParameter<double> _vgdrMax = new GivenParameter<double>(1e+99, false);
 
         [ParameterName("vgbr_max"), ParameterInfo("maximum voltage G-B branch")]
 		[Finite]
-        private GivenParameter<double> _vgbrMax = new GivenParameter<double>(1e+99);
+        private GivenParameter<double> _vgbrMax = new GivenParameter<double>(1e+99, false);
 
         [ParameterName("vbsr_max"), ParameterInfo("maximum voltage B-S branch")]
 		[Finite]
-        private GivenParameter<double> _vbsrMax = new GivenParameter<double>(1e+99);
+        private GivenParameter<double> _vbsrMax = new GivenParameter<double>(1e+99, false);
 
         [ParameterName("vbdr_max"), ParameterInfo("maximum voltage B-D branch")]
 		[Finite]
-        private GivenParameter<double> _vbdrMax = new GivenParameter<double>(1e+99);
+        private GivenParameter<double> _vbdrMax = new GivenParameter<double>(1e+99, false);
 
         /// <summary>
         /// Gets the mosfet type (1 for NMOS, -1 for PMOS).
@@ -1803,7 +1803,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
         }
 
         [GreaterThan(0), Finite]
-        private GivenParameter<double> _tnom = new GivenParameter<double>(300.15);
+        private GivenParameter<double> _tnom = new GivenParameter<double>(300.15, false);
 
         [ParameterName("nmos"), ParameterInfo("Flag to indicate NMOS")]
         public void SetNmos(bool flag = true)

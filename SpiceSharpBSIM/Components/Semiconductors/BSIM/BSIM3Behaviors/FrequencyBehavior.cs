@@ -13,7 +13,8 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
     /// Frequency behavior for a <see cref="BSIM3"/>
     /// </summary>
     [BehaviorFor(typeof(BSIM3)), AddBehaviorIfNo(typeof(IFrequencyBehavior))]
-    public class FrequencyBehavior : BiasingBehavior, IFrequencyBehavior
+    [GeneratedParameters]
+    public partial class FrequencyBehavior : BiasingBehavior, IFrequencyBehavior
     {
         private readonly IComplexSimulationState _state;
         protected readonly IVariable<Complex> _drain, _gate, _source, _bulk, _drainPrime, _sourcePrime, _q;

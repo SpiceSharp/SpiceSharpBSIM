@@ -63,6 +63,7 @@ using System;
 using SpiceSharp.Components;
 using SpiceSharp.Attributes;
 using SpiceSharp.Simulations;
+using SpiceSharp.Simulations.IntegrationMethods;
 using SpiceSharp.Algebra;
 using SpiceSharp;
 using SpiceSharp.Components.Mosfets;
@@ -134,12 +135,12 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             _source = state.GetSharedVariable(context.Nodes[2]);
             _bulk = state.GetSharedVariable(context.Nodes[3]);
 
-            if (this._drainConductance > 0)
+            if (HasDrainNode)
                 _drainPrime = state.CreatePrivateVariable(Name.Combine("drain"), Units.Volt);
             else
                 _drainPrime = _drain;
 
-            if (this._sourceConductance > 0)
+            if (HasSourceNode)
                 _sourcePrime = state.CreatePrivateVariable(Name.Combine("source"), Units.Volt);
             else
                 _sourcePrime = _source;
@@ -301,11 +302,30 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                 _qbs = new SimpleDerivative();
                 _qbd = new SimpleDerivative();
             }
+
+            // Limiting has to start again from the last accepted voltages when a timestep is rejected
+            _method?.RegisterState(new RestorableState<(double, double, double, double, double, double, double, double, double, double, double, double, double)>(
+                () => (_vds, _vgs, _vbs, _vbd, _von, _qdef, _vges, _vgms, _vdbs, _vdbd, _vsbs, _vses, _vdes),
+                value => (_vds, _vgs, _vbs, _vbd, _von, _qdef, _vges, _vgms, _vdbs, _vdbd, _vsbs, _vses, _vdes) = value));
         }
 
         /// <inheritdoc />
         void ITimeBehavior.InitializeStates()
         {
+            if (_time.UseIc)
+            {
+                // There is no operating point to start from. Internal nodes do not have a voltage yet either.
+                _vds = ModelParameters.Type * (Parameters.IcVDS.Given ? Parameters.IcVDS.Value : _drain.Value - _source.Value);
+                _vgs = ModelParameters.Type * (Parameters.IcVGS.Given ? Parameters.IcVGS.Value : _gate.Value - _source.Value);
+                _vbs = ModelParameters.Type * (Parameters.IcVBS.Given ? Parameters.IcVBS.Value : _bulk.Value - _source.Value);
+                _vbd = _vbs - _vds;
+                _vges = _vgms = _vgs;
+                _vdbs = _vsbs = _vbs;
+                _vdbd = _vbd;
+                _vdes = _vds;
+                _vses = 0.0;
+            }
+
             InitializeTransient = true;
             ((IBiasingBehavior)this).Load();
             InitializeTransient = false;

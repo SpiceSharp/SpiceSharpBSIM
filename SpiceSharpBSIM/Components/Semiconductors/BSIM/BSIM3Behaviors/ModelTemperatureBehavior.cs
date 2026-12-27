@@ -68,7 +68,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
             {
                 if (Parameters.NqsMod != 0 && Parameters.NqsMod != 1)
                 {
-                    Parameters.NqsMod = 0;
+                    Parameters.NqsMod = new GivenParameter<int>(0, Parameters.NqsMod.Given);
                     SpiceSharpWarning.Warning(this, "Warning: nqsMod has been set to its default value: 0.");
                 }
             }
@@ -76,7 +76,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
             {
                 if ((Parameters.AcnqsMod != 0) && (Parameters.AcnqsMod != 1))
                 {
-                    Parameters.AcnqsMod = 0;
+                    Parameters.AcnqsMod = new GivenParameter<int>(0, Parameters.AcnqsMod.Given);
                     SpiceSharpWarning.Warning(this, "Warning: acnqsMod has been set to its default value: 0.");
                 }
             }
@@ -100,7 +100,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
             if (!Parameters.Tnom.Given)
                 Parameters.Tnom = new GivenParameter<double>(_temperature.NominalTemperature, false);
             /*        else
-                        Parameters.tnom = Parameters.tnom + 273.15; we make this transform in b3mpar.c in the first run */
+                        Parameters.tnom = new GivenParameter<double>(Parameters.tnom + 273.15, Parameters.tnom.Given); we make this transform in b3mpar.c in the first run */
 
             if (!Parameters.Llc.Given)
                 Parameters.Llc = new GivenParameter<double>(Parameters.Ll, false);
@@ -128,26 +128,26 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
             {
                 if (Parameters.Dlc.Given && (Parameters.Dlc > 0.0))
                 {
-                    Parameters.Cgdo = Parameters.Dlc * Cox
-                                     - Parameters.Cgdl;
+                    Parameters.Cgdo = new GivenParameter<double>(Parameters.Dlc * Cox
+                                     - Parameters.Cgdl, Parameters.Cgdo.Given);
                 }
                 else
-                    Parameters.Cgdo = 0.6 * Parameters.Xj * Cox;
+                    Parameters.Cgdo = new GivenParameter<double>(0.6 * Parameters.Xj * Cox, Parameters.Cgdo.Given);
             }
             if (!Parameters.Cgso.Given)
             {
                 if (Parameters.Dlc.Given && (Parameters.Dlc > 0.0))
                 {
-                    Parameters.Cgso = Parameters.Dlc * Cox
-                                     - Parameters.Cgsl;
+                    Parameters.Cgso = new GivenParameter<double>(Parameters.Dlc * Cox
+                                     - Parameters.Cgsl, Parameters.Cgso.Given);
                 }
                 else
-                    Parameters.Cgso = 0.6 * Parameters.Xj * Cox;
+                    Parameters.Cgso = new GivenParameter<double>(0.6 * Parameters.Xj * Cox, Parameters.Cgso.Given);
             }
 
             if (!Parameters.Cgbo.Given)
             {
-                Parameters.Cgbo = 2.0 * Parameters.Dwc * Cox;
+                Parameters.Cgbo = new GivenParameter<double>(2.0 * Parameters.Dwc * Cox, Parameters.Cgbo.Given);
             }
 
             if (!Parameters.UnitLengthGateSidewallJctCap.Given)
@@ -160,23 +160,23 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
             if (!Parameters.OxideTrapDensityA.Given)
             {
                 if (Parameters.B3Type > 0)
-                    Parameters.OxideTrapDensityA = 1e20;
+                    Parameters.OxideTrapDensityA = new GivenParameter<double>(1e20, Parameters.OxideTrapDensityA.Given);
                 else
-                    Parameters.OxideTrapDensityA = 9.9e18;
+                    Parameters.OxideTrapDensityA = new GivenParameter<double>(9.9e18, Parameters.OxideTrapDensityA.Given);
             }
             if (!Parameters.OxideTrapDensityB.Given)
             {
                 if (Parameters.B3Type > 0)
-                    Parameters.OxideTrapDensityB = 5e4;
+                    Parameters.OxideTrapDensityB = new GivenParameter<double>(5e4, Parameters.OxideTrapDensityB.Given);
                 else
-                    Parameters.OxideTrapDensityB = 2.4e3;
+                    Parameters.OxideTrapDensityB = new GivenParameter<double>(2.4e3, Parameters.OxideTrapDensityB.Given);
             }
             if (!Parameters.OxideTrapDensityC.Given)
             {
                 if (Parameters.B3Type > 0)
-                    Parameters.OxideTrapDensityC = -1.4e-12;
+                    Parameters.OxideTrapDensityC = new GivenParameter<double>(-1.4e-12, Parameters.OxideTrapDensityC.Given);
                 else
-                    Parameters.OxideTrapDensityC = 1.4e-12;
+                    Parameters.OxideTrapDensityC = new GivenParameter<double>(1.4e-12, Parameters.OxideTrapDensityC.Given);
 
             }
         }
@@ -187,6 +187,9 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3Behaviors
         void ITemperatureBehavior.Temperature()
         {
             double T1, Tnom, delTemp, Eg, Eg0;
+            // Parameters can have changed since the last run, so derive the defaults that depend on them again
+            Setup();
+
             SizeDependParams.Clear();
 
             // Original temperature behavior

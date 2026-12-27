@@ -98,12 +98,12 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             _source = _state.GetSharedVariable(context.Nodes[2]);
             _bulk = _state.GetSharedVariable(context.Nodes[3]);
 
-            if (this._drainConductance > 0)
+            if (HasDrainNode)
                 _drainPrime = _state.CreatePrivateVariable(Name.Combine("drain"), Units.Volt);
             else
                 _drainPrime = _drain;
 
-            if (this._sourceConductance > 0)
+            if (HasSourceNode)
                 _sourcePrime = _state.CreatePrivateVariable(Name.Combine("source"), Units.Volt);
             else
                 _sourcePrime = _source;

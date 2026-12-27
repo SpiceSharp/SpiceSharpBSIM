@@ -77,7 +77,7 @@ public class Framework
                         double actual = exportIt.Current?.Value ?? throw new ArgumentNullException();
                         double expected = referencesIt.Current;
                         double tol = Math.Max(Math.Abs(actual), Math.Abs(expected)) * RelTol + AbsTol;
-                        Assert.That(actual, Is.EqualTo(actual).Within(tol));
+                        Assert.That(actual, Is.EqualTo(expected).Within(tol));
                     }
                 }
             }

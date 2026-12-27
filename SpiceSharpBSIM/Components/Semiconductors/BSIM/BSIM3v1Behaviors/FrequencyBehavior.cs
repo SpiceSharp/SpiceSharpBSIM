@@ -12,6 +12,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v1Behaviors
     /// Frequency behavior for a <see cref="BSIM3v1"/>.
     /// </summary>
     [BehaviorFor(typeof(BSIM3v1)), AddBehaviorIfNo(typeof(IFrequencyBehavior))]
+    [GeneratedParameters]
     public partial class FrequencyBehavior : BiasingBehavior, IFrequencyBehavior
     {
         private readonly IComplexSimulationState _state;
@@ -242,7 +243,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v1Behaviors
 			_dpspPtr.Value -= m * (gds + FwdSum - dxpart * this._gts);
 			_spgPtr.Value -= m * (Gm - sxpart * this._gtg);
 			_spsPtr.Value -= m * gspr;
-			_spbPtr.Value -= m * (gbs + Gmbs - sxpart * this._gtg);
+			_spbPtr.Value -= m * (gbs + Gmbs - sxpart * this._gtb);
 			_spdpPtr.Value -= m * (gds + RevSum - sxpart * this._gtd);
 			_ggPtr.Value -= m * this._gtg;
 			_gbPtr.Value -= m * this._gtb;

@@ -13,15 +13,15 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v1Behaviors
     {
         [ParameterName("l"), ParameterInfo("Length")]
         [Finite]
-        private GivenParameter<double> _l = new GivenParameter<double>(5e-6);
+        private GivenParameter<double> _l = new GivenParameter<double>(5e-6, false);
 
         [ParameterName("w"), ParameterInfo("Width")]
         [Finite]
-        private GivenParameter<double> _w = new GivenParameter<double>(5e-6);
+        private GivenParameter<double> _w = new GivenParameter<double>(5e-6, false);
 
         [ParameterName("m"), ParameterInfo("Parallel multiplier")]
         [Finite]
-        private GivenParameter<double> _m = new GivenParameter<double>(1);
+        private GivenParameter<double> _m = new GivenParameter<double>(1, false);
 
         [ParameterName("ad"), ParameterInfo("Drain area")]
         [Finite]
@@ -41,11 +41,11 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v1Behaviors
 
         [ParameterName("nrd"), ParameterInfo("Number of squares in drain")]
         [Finite]
-        private GivenParameter<double> _drainSquares = new GivenParameter<double>(1.0);
+        private GivenParameter<double> _drainSquares = new GivenParameter<double>(1.0, false);
 
         [ParameterName("nrs"), ParameterInfo("Number of squares in source")]
         [Finite]
-        private GivenParameter<double> _sourceSquares = new GivenParameter<double>(1);
+        private GivenParameter<double> _sourceSquares = new GivenParameter<double>(1, false);
 
         [ParameterName("off"), ParameterInfo("Device is initially off")]
         private bool _off;

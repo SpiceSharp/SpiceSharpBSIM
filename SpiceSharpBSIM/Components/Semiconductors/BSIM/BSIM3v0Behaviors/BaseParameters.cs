@@ -13,39 +13,39 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v0Behaviors
     {
         [ParameterName("l"), ParameterInfo("Length")]
         [Finite]
-        private GivenParameter<double> _l = new GivenParameter<double>(5e-6);
+        private GivenParameter<double> _l = new GivenParameter<double>(5e-6, false);
 
         [ParameterName("w"), ParameterInfo("Width")]
         [Finite]
-        private GivenParameter<double> _w = new GivenParameter<double>(5e-6);
+        private GivenParameter<double> _w = new GivenParameter<double>(5e-6, false);
 
         [ParameterName("m"), ParameterInfo("Parallel multiplier")]
         [Finite]
-        private GivenParameter<double> _m = new GivenParameter<double>(1);
+        private GivenParameter<double> _m = new GivenParameter<double>(1, false);
 
         [ParameterName("ad"), ParameterInfo("Drain area")]
         [Finite]
-        private GivenParameter<double> _drainArea = new GivenParameter<double>(0.0);
+        private GivenParameter<double> _drainArea = new GivenParameter<double>(0.0, false);
 
         [ParameterName("as"), ParameterInfo("Source area")]
         [Finite]
-        private GivenParameter<double> _sourceArea = new GivenParameter<double>(0);
+        private GivenParameter<double> _sourceArea = new GivenParameter<double>(0, false);
 
         [ParameterName("pd"), ParameterInfo("Drain perimeter")]
         [Finite]
-        private GivenParameter<double> _drainPerimeter = new GivenParameter<double>(0.0);
+        private GivenParameter<double> _drainPerimeter = new GivenParameter<double>(0.0, false);
 
         [ParameterName("ps"), ParameterInfo("Source perimeter")]
         [Finite]
-        private GivenParameter<double> _sourcePerimeter = new GivenParameter<double>(0);
+        private GivenParameter<double> _sourcePerimeter = new GivenParameter<double>(0, false);
 
         [ParameterName("nrd"), ParameterInfo("Number of squares in drain")]
         [Finite]
-        private GivenParameter<double> _drainSquares = new GivenParameter<double>(1.0);
+        private GivenParameter<double> _drainSquares = new GivenParameter<double>(1.0, false);
 
         [ParameterName("nrs"), ParameterInfo("Number of squares in source")]
         [Finite]
-        private GivenParameter<double> _sourceSquares = new GivenParameter<double>(1);
+        private GivenParameter<double> _sourceSquares = new GivenParameter<double>(1, false);
 
         [ParameterName("off"), ParameterInfo("Device is initially off")]
         private bool _off;

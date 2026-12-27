@@ -138,6 +138,9 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v0Behaviors
         /// <inheritdoc />
         void ITemperatureBehavior.Temperature()
         {
+            // Parameters can have changed since the last run, so derive the defaults that depend on them again
+            Setup();
+
             SizeDependentProperties.Clear();
             this.Vcrit = Constants.Vt0 * Math.Log(Constants.Vt0
                   / (Constants.Root2 * 1.0e-14));

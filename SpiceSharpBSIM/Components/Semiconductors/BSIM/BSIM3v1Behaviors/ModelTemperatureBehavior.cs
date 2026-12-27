@@ -132,6 +132,9 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v1Behaviors
         {
             double Eg, Eg0, T0, T1;
             double Temp, TRatio, Vtm0, Tnom;
+            // Parameters can have changed since the last run, so derive the defaults that depend on them again
+            Setup();
+
 
             Temp = _temperature.Temperature;
             SizeDependentProperties.Clear();

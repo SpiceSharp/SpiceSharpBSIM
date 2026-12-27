@@ -6,6 +6,7 @@ using SpiceSharp.Components;
 using SpiceSharp.Components.Mosfets;
 using SpiceSharp.Components.Semiconductors;
 using SpiceSharp.Simulations;
+using SpiceSharp.Simulations.IntegrationMethods;
 using System;
 
 namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v0Behaviors
@@ -14,6 +15,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v0Behaviors
     /// Biasing behavior for a <see cref="BSIM3v0"/>.
     /// </summary>
     [BehaviorFor(typeof(BSIM3v0)), AddBehaviorIfNo(typeof(IBiasingBehavior))]
+    [GeneratedParameters]
     public partial class BiasingBehavior : TemperatureBehavior, IBiasingBehavior, ITimeBehavior
     {
         private readonly ITemperatureSimulationState _temperature;
@@ -193,11 +195,25 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v0Behaviors
                 _qcdump = new SimpleDerivative();
                 _qcheq = new SimpleDerivative();
             }
+
+            // Limiting has to start again from the last accepted voltages when a timestep is rejected
+            _method?.RegisterState(new RestorableState<(double, double, double, double, double)>(
+                () => (_vds, _vgs, _vbs, _vbd, _von),
+                value => (_vds, _vgs, _vbs, _vbd, _von) = value));
         }
 
         /// <inheritdoc />
         void ITimeBehavior.InitializeStates()
         {
+            if (_time.UseIc)
+            {
+                // There is no operating point to start from. Internal nodes do not have a voltage yet either.
+                _vds = ModelParameters.Type * (Parameters.IcVDS.Given ? Parameters.IcVDS.Value : _drain.Value - _source.Value);
+                _vgs = ModelParameters.Type * (Parameters.IcVGS.Given ? Parameters.IcVGS.Value : _gate.Value - _source.Value);
+                _vbs = ModelParameters.Type * (Parameters.IcVBS.Given ? Parameters.IcVBS.Value : _bulk.Value - _source.Value);
+                _vbd = _vbs - _vds;
+            }
+
             InitializeTransient = true;
             ((IBiasingBehavior)this).Load();
             InitializeTransient = false;
@@ -1965,11 +1981,11 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v0Behaviors
                 cqcheq = -cqcheq;
             }
 
-           this._gPtr.Value -= m * ceqqg;
+            this._gPtr.Value -= m * ceqqg;
             this._bPtr.Value -= m * (ceqbs + ceqbd + ceqqb);
             this._dpPtr.Value += m * (ceqbd - cdreq - ceqqd);
-            this._spPtr.Value += m * (cdreq + ceqbs + ceqqg)
-                           + ceqqb + ceqqd;
+            this._spPtr.Value += m * (cdreq + ceqbs + ceqqg
+                           + ceqqb + ceqqd);
 
             this._qPtr.Value += m * (cqcheq - cqdef);
 
@@ -2001,13 +2017,13 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v0Behaviors
             _dpbPtr.Value -= m * ((this._gbd - Gmbs + gcdgb + gcddb
                                  + gcdsb - dxpart * this._gtb) - gbdpb);
             _dpspPtr.Value -= m * ((this._gds + FwdSum - gcdsb
-                  - 0.5 * this._gts) - gbdpsp);
+                  - dxpart * this._gts) - gbdpsp);
             _spgPtr.Value += m * (gcsgb - Gm + sxpart * this._gtg + gbspg);
             _spsPtr.Value -= m * this._sourceConductance;
             _spbPtr.Value -= m * ((this._gbs + Gmbs + gcsgb + gcsdb
-                                 + gcssb - sxpart * this._gtg) - gbspb);
+                                 + gcssb - sxpart * this._gtb) - gbspb);
             _spdpPtr.Value -= m * ((this._gds + RevSum - gcsdb
-                                  - sxpart * this._gtd - this._gbd) - gbspdp);
+                                  - sxpart * this._gtd) - gbspdp);
 
             _qqPtr.Value += m * (gqdef + this._gtau);
 

@@ -6,6 +6,7 @@ using SpiceSharp.Components;
 using SpiceSharp.Components.Mosfets;
 using SpiceSharp.Components.Semiconductors;
 using SpiceSharp.Simulations;
+using SpiceSharp.Simulations.IntegrationMethods;
 using System;
 
 namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v2Behaviors
@@ -199,11 +200,25 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v2Behaviors
                 _qcdump = new SimpleDerivative();
                 _qcheq = new SimpleDerivative();
             }
+
+            // Limiting has to start again from the last accepted voltages when a timestep is rejected
+            _method?.RegisterState(new RestorableState<(double, double, double, double, double, double)>(
+                () => (_vds, _vgs, _vbs, _vbd, _von, _qdef),
+                value => (_vds, _vgs, _vbs, _vbd, _von, _qdef) = value));
         }
 
         /// <inheritdoc />
         void ITimeBehavior.InitializeStates()
         {
+            if (_time.UseIc)
+            {
+                // There is no operating point to start from. Internal nodes do not have a voltage yet either.
+                _vds = ModelParameters.Type * (Parameters.IcVDS.Given ? Parameters.IcVDS.Value : _drain.Value - _source.Value);
+                _vgs = ModelParameters.Type * (Parameters.IcVGS.Given ? Parameters.IcVGS.Value : _gate.Value - _source.Value);
+                _vbs = ModelParameters.Type * (Parameters.IcVBS.Given ? Parameters.IcVBS.Value : _bulk.Value - _source.Value);
+                _vbd = _vbs - _vds;
+            }
+
             InitializeTransient = true;
             ((IBiasingBehavior)this).Load();
             InitializeTransient = false;

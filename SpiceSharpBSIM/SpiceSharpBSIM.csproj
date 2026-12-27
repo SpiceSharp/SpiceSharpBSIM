@@ -21,11 +21,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Update="SpiceSharp" Version="3.2.3" />
+    <PackageReference Update="SpiceSharp" Version="3.3.0" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Update="SpiceSharpGenerator" Version="1.0.9">
+    <PackageReference Update="SpiceSharpGenerator" Version="1.1.0">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>

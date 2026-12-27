@@ -144,6 +144,12 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
 
         private void Setup()
         {
+            // These are derived from other parameters by an earlier run, so start from the defaults again
+            if (!Parameters.Toxe.Given)
+                Parameters.Toxe = new GivenParameter<double>(30.0e-10, false);
+            if (!Parameters.Eot.Given)
+                Parameters.Eot = new GivenParameter<double>(15.0e-10, false);
+
             if (!Parameters.MobMod.Given)
                 Parameters.MobMod = new GivenParameter<int>(0, false);
             else if ((Parameters.MobMod != 0) && (Parameters.MobMod != 1) && (Parameters.MobMod != 2) && (Parameters.MobMod != 3)
@@ -199,7 +205,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             }
             if (!Parameters.RgeoMod.Given)
                 Parameters.RgeoMod = new GivenParameter<int>(0, false);
-            else if ((Parameters.RgeoMod != 0) && (Parameters.RgeoMod != 1))
+            else if ((Parameters.RgeoMod < 0) || (Parameters.RgeoMod > 8))
             {
                 Parameters.RgeoMod = new GivenParameter<int>(1, false);
                 SpiceSharpWarning.Warning(this, "Warning: rgeoMod has been set to its default value: 1.");
@@ -673,37 +679,40 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             double T0, T1, T2, T3;
             double delTemp, Temp, TRatio, Vtm0, Tnom;
             double toxe, epsrox;
+            // Parameters can have changed since the last run, so derive the defaults that depend on them again
+            Setup();
+
 
             Temp = _temperature.Temperature;
             if (Parameters.SbulkJctPotential < 0.1)
             {
-                Parameters.SbulkJctPotential = 0.1;
+                Parameters.SbulkJctPotential = new GivenParameter<double>(0.1, Parameters.SbulkJctPotential.Given);
                 SpiceSharpWarning.Warning(this, "Given pbs is less than 0.1. Pbs is set to 0.1.");
             }
             if (Parameters.SsidewallJctPotential < 0.1)
             {
-                Parameters.SsidewallJctPotential = 0.1;
+                Parameters.SsidewallJctPotential = new GivenParameter<double>(0.1, Parameters.SsidewallJctPotential.Given);
                 SpiceSharpWarning.Warning(this, "Given pbsws is less than 0.1. Pbsws is set to 0.1.");
             }
             if (Parameters.SGatesidewallJctPotential < 0.1)
             {
-                Parameters.SGatesidewallJctPotential = 0.1;
+                Parameters.SGatesidewallJctPotential = new GivenParameter<double>(0.1, Parameters.SGatesidewallJctPotential.Given);
                 SpiceSharpWarning.Warning(this, "Given pbswgs is less than 0.1. Pbswgs is set to 0.1.");
             }
 
             if (Parameters.DbulkJctPotential < 0.1)
             {
-                Parameters.DbulkJctPotential = 0.1;
+                Parameters.DbulkJctPotential = new GivenParameter<double>(0.1, Parameters.DbulkJctPotential.Given);
                 SpiceSharpWarning.Warning(this, "Given pbd is less than 0.1. Pbd is set to 0.1.");
             }
             if (Parameters.DsidewallJctPotential < 0.1)
             {
-                Parameters.DsidewallJctPotential = 0.1;
+                Parameters.DsidewallJctPotential = new GivenParameter<double>(0.1, Parameters.DsidewallJctPotential.Given);
                 SpiceSharpWarning.Warning(this, "Given pbswd is less than 0.1. Pbswd is set to 0.1.");
             }
             if (Parameters.DGatesidewallJctPotential < 0.1)
             {
-                Parameters.DGatesidewallJctPotential = 0.1;
+                Parameters.DGatesidewallJctPotential = new GivenParameter<double>(0.1, Parameters.DGatesidewallJctPotential.Given);
                 SpiceSharpWarning.Warning(this, "Given pbswgd is less than 0.1. Pbswgd is set to 0.1.");
             }
 
@@ -713,12 +722,12 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                     && (Parameters.Toxe != (Parameters.Toxp + Parameters.Dtox)))
                     SpiceSharpWarning.Warning(this, "Warning: toxe, toxp and dtox all given and toxe != toxp + dtox; dtox ignored.");
                 else if ((Parameters.Toxe.Given) && (!Parameters.Toxp.Given))
-                    Parameters.Toxp = Parameters.Toxe - Parameters.Dtox;
+                    Parameters.Toxp = new GivenParameter<double>(Parameters.Toxe - Parameters.Dtox, Parameters.Toxp.Given);
                 else if ((!Parameters.Toxe.Given) && (Parameters.Toxp.Given))
                 {
-                    Parameters.Toxe = Parameters.Toxp + Parameters.Dtox;
+                    Parameters.Toxe = new GivenParameter<double>(Parameters.Toxp + Parameters.Dtox, Parameters.Toxe.Given);
                     if (!Parameters.Toxm.Given)                        /* v4.7 */
-                        Parameters.Toxm = Parameters.Toxe;
+                        Parameters.Toxm = new GivenParameter<double>(Parameters.Toxe, Parameters.Toxm.Given);
                 }
             }
             else if (Parameters.MtrlCompatMod != 0) /* v4.7 */
@@ -730,12 +739,12 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                     SpiceSharpWarning.Warning(this, "Warning: eot, toxp and dtox all given and eot * EPSROX / 3.9 != toxp + dtox; dtox ignored.");
                 }
                 else if ((Parameters.Eot.Given) && (!Parameters.Toxp.Given))
-                    Parameters.Toxp = T0 * Parameters.Eot - Parameters.Dtox;
+                    Parameters.Toxp = new GivenParameter<double>(T0 * Parameters.Eot - Parameters.Dtox, Parameters.Toxp.Given);
                 else if ((!Parameters.Eot.Given) && (Parameters.Toxp.Given))
                 {
-                    Parameters.Eot = (Parameters.Toxp + Parameters.Dtox) / T0;
+                    Parameters.Eot = new GivenParameter<double>((Parameters.Toxp + Parameters.Dtox) / T0, Parameters.Eot.Given);
                     if (!Parameters.Toxm.Given)
-                        Parameters.Toxm = Parameters.Eot;
+                        Parameters.Toxm = new GivenParameter<double>(Parameters.Eot, Parameters.Toxm.Given);
                 }
             }
 
@@ -760,21 +769,21 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             if (!Parameters.Cgdo.Given)
             {
                 if (Parameters.Dlc.Given && (Parameters.Dlc > 0.0))
-                    Parameters.Cgdo = Parameters.Dlc * this.Coxe
-                                     - Parameters.Cgdl;
+                    Parameters.Cgdo = new GivenParameter<double>(Parameters.Dlc * this.Coxe
+                                     - Parameters.Cgdl, Parameters.Cgdo.Given);
                 else
-                    Parameters.Cgdo = 0.6 * Parameters.Xj * this.Coxe;
+                    Parameters.Cgdo = new GivenParameter<double>(0.6 * Parameters.Xj * this.Coxe, Parameters.Cgdo.Given);
             }
             if (!Parameters.Cgso.Given)
             {
                 if (Parameters.Dlc.Given && (Parameters.Dlc > 0.0))
-                    Parameters.Cgso = Parameters.Dlc * this.Coxe
-                                     - Parameters.Cgsl;
+                    Parameters.Cgso = new GivenParameter<double>(Parameters.Dlc * this.Coxe
+                                     - Parameters.Cgsl, Parameters.Cgso.Given);
                 else
-                    Parameters.Cgso = 0.6 * Parameters.Xj * this.Coxe;
+                    Parameters.Cgso = new GivenParameter<double>(0.6 * Parameters.Xj * this.Coxe, Parameters.Cgso.Given);
             }
             if (!Parameters.Cgbo.Given)
-                Parameters.Cgbo = 2.0 * Parameters.Dwc * this.Coxe;
+                Parameters.Cgbo = new GivenParameter<double>(2.0 * Parameters.Dwc * this.Coxe, Parameters.Cgbo.Given);
 
             SizeDependentProperties.Clear();
 
@@ -882,12 +891,12 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             T0 = Parameters.Tcjsw * delTemp;
             if (Parameters.SunitLengthSidewallJctCap < 0.0)/*4.6.2*/
             {
-                Parameters.SunitLengthSidewallJctCap = 0.0;
+                Parameters.SunitLengthSidewallJctCap = new GivenParameter<double>(0.0, Parameters.SunitLengthSidewallJctCap.Given);
                 SpiceSharpWarning.Warning(this, "CJSWS is negative. Cjsws is clamped to zero.");
             }
             if (Parameters.DunitLengthSidewallJctCap < 0.0)
             {
-                Parameters.DunitLengthSidewallJctCap = 0.0;
+                Parameters.DunitLengthSidewallJctCap = new GivenParameter<double>(0.0, Parameters.DunitLengthSidewallJctCap.Given);
                 SpiceSharpWarning.Warning(this, "CJSWD is negative. Cjswd is clamped to zero.");
             }
             if (T0 >= -1.0)
@@ -976,56 +985,56 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
 
             if (Parameters.Ijthdfwd <= 0.0)
             {
-                Parameters.Ijthdfwd = 0.0;
+                Parameters.Ijthdfwd = new GivenParameter<double>(0.0, Parameters.Ijthdfwd.Given);
                 SpiceSharpWarning.Warning(this, "Ijthdfwd reset to {0:g}.".FormatString(Parameters.Ijthdfwd));
             }
             if (Parameters.Ijthsfwd <= 0.0)
             {
-                Parameters.Ijthsfwd = 0.0;
+                Parameters.Ijthsfwd = new GivenParameter<double>(0.0, Parameters.Ijthsfwd.Given);
                 SpiceSharpWarning.Warning(this, "Ijthsfwd reset to {0:g}.".FormatString(Parameters.Ijthsfwd));
             }
             if (Parameters.Ijthdrev <= 0.0)
             {
-                Parameters.Ijthdrev = 0.0;
+                Parameters.Ijthdrev = new GivenParameter<double>(0.0, Parameters.Ijthdrev.Given);
                 SpiceSharpWarning.Warning(this, "Ijthdrev reset to {0:g}.".FormatString(Parameters.Ijthdrev));
             }
             if (Parameters.Ijthsrev <= 0.0)
             {
-                Parameters.Ijthsrev = 0.0;
+                Parameters.Ijthsrev = new GivenParameter<double>(0.0, Parameters.Ijthsrev.Given);
                 SpiceSharpWarning.Warning(this, "Ijthsrev reset to {0:g}.".FormatString(Parameters.Ijthsrev));
             }
 
             if ((Parameters.Xjbvd <= 0.0) && (Parameters.DioMod == 2))
             {
-                Parameters.Xjbvd = 0.0;
+                Parameters.Xjbvd = new GivenParameter<double>(0.0, Parameters.Xjbvd.Given);
                 SpiceSharpWarning.Warning(this, "Xjbvd reset to {0:g}.".FormatString(Parameters.Xjbvd));
             }
             else if ((Parameters.Xjbvd < 0.0) && (Parameters.DioMod == 0))
             {
-                Parameters.Xjbvd = 0.0;
+                Parameters.Xjbvd = new GivenParameter<double>(0.0, Parameters.Xjbvd.Given);
                 SpiceSharpWarning.Warning(this, "Xjbvd reset to {0:g}.".FormatString(Parameters.Xjbvd));
             }
 
             if (Parameters.Bvd <= 0.0)   /*4.6.2*/
             {
-                Parameters.Bvd = 0.0;
+                Parameters.Bvd = new GivenParameter<double>(0.0, Parameters.Bvd.Given);
                 SpiceSharpWarning.Warning(this, "BVD reset to {0:g}.".FormatString(Parameters.Bvd));
             }
 
             if ((Parameters.Xjbvs <= 0.0) && (Parameters.DioMod == 2))
             {
-                Parameters.Xjbvs = 0.0;
+                Parameters.Xjbvs = new GivenParameter<double>(0.0, Parameters.Xjbvs.Given);
                 SpiceSharpWarning.Warning(this, "Xjbvs reset to {0:g}.".FormatString(Parameters.Xjbvs));
             }
             else if ((Parameters.Xjbvs < 0.0) && (Parameters.DioMod == 0))
             {
-                Parameters.Xjbvs = 0.0;
+                Parameters.Xjbvs = new GivenParameter<double>(0.0, Parameters.Xjbvs.Given);
                 SpiceSharpWarning.Warning(this, "Xjbvs reset to {0:g}.".FormatString(Parameters.Xjbvs));
             }
 
             if (Parameters.Bvs <= 0.0)
             {
-                Parameters.Bvs = 0.0;
+                Parameters.Bvs = new GivenParameter<double>(0.0, Parameters.Bvs.Given);
                 SpiceSharpWarning.Warning(this, "BVS reset to {0:g}.".FormatString(Parameters.Bvs));
             }
 

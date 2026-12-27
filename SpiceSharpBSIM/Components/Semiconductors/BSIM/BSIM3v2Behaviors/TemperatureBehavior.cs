@@ -5,7 +5,6 @@ using SpiceSharp.Components;
 using SpiceSharp.ParameterSets;
 using System;
 using System.Collections.Generic;
-using System.IO;
 
 namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v2Behaviors
 {
@@ -30,6 +29,9 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v2Behaviors
         protected ModelTemperatureBehavior ModelTemperature { get; }
         protected ModelParameters ModelParameters { get; }
         protected SizeDependParams Param { get; private set; }
+
+        // The drawn length of the device, scaled by lmlt
+        private double _length;
         public double Vth0 { get; private set; }
         public double Vfb { get; private set; }
         public double Vfbzb { get; private set; }
@@ -96,11 +98,45 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v2Behaviors
                 SpiceSharpWarning.Warning(this, "Warning: nqsMod has been set to its global value {0}.".FormatString(ModelParameters.NqsMod.Value));
             }
 
-            /* Channel length scaling with lmlt model parameter */
+            CalculateConductances();
+        }
 
-            // TODO: This is dangerous... Running behaviors multiple times will keep scaling up the original parameters...
-            if (ModelParameters.Lmlt.Given)
-                Parameters.L *= ModelParameters.Lmlt;
+        /// <summary>
+        /// Calculates the drain and source conductances. They do not depend on temperature, and they
+        /// need to be known when creating the behavior, because they decide whether or not the internal
+        /// drain and source nodes exist.
+        /// </summary>
+        private void CalculateConductances()
+        {
+            double drainResistance, sourceResistance;
+            if (ModelParameters.AcmMod.Value == 0)
+            {
+                drainResistance = ModelParameters.SheetResistance * Parameters.DrainSquares;
+                sourceResistance = ModelParameters.SheetResistance * Parameters.SourceSquares;
+            }
+            else /* ACM > 0 */
+            {
+                ACM.SourceDrainResistances(
+                    ModelParameters.AcmMod,
+                    ModelParameters.Ld,
+                    ModelParameters.Ldif,
+                    ModelParameters.Hdif,
+                    ModelParameters.Wmlt,
+                    Parameters.W,
+                    ModelParameters.Xw,
+                    ModelParameters.SheetResistance,
+                    ModelParameters.Rd,
+                    ModelParameters.Rdc,
+                    Parameters.DrainSquares,
+                    ModelParameters.Rs,
+                    ModelParameters.Rsc,
+                    Parameters.SourceSquares,
+                    out drainResistance,
+                    out sourceResistance
+                );
+            }
+            DrainConductance = drainResistance > 0.0 ? 1.0 / drainResistance : 0.0;
+            SourceConductance = sourceResistance > 0.0 ? 1.0 / sourceResistance : 0.0;
         }
 
         /// <inheritdoc />
@@ -115,7 +151,13 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v2Behaviors
             ni = ModelTemperature.Ni;
             T0 = ModelTemperature.T0;
 
-            var key = Tuple.Create(Parameters.W.Value, Parameters.L.Value);
+            /* Channel length scaling with lmlt model parameter */
+            // This does not change the parameter itself, or the length would be scaled again for every run
+            _length = Parameters.L;
+            if (ModelParameters.Lmlt.Given)
+                _length *= ModelParameters.Lmlt;
+
+            var key = Tuple.Create(Parameters.W.Value, _length);
             if (ModelTemperature.SizeDependParams.TryGetValue(key, out var param))
                 Param = param;
             else
@@ -123,7 +165,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v2Behaviors
                 Param = new SizeDependParams();
                 ModelTemperature.SizeDependParams.Add(key, Param);
 
-                Ldrn = Parameters.L;
+                Ldrn = _length;
                 Wdrn = Parameters.W;
                 Param.Length = Ldrn;
                 Param.Width = Wdrn;
@@ -146,14 +188,14 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v2Behaviors
                      + ModelParameters.Wwlc / (T2 * T3);
                 Param.BSIM3v32dwc = ModelParameters.Dwc + tmp2;
 
-                Param.BSIM3v32leff = Parameters.L + ModelParameters.Xl - 2.0 * Param.BSIM3v32dl;
+                Param.BSIM3v32leff = _length + ModelParameters.Xl - 2.0 * Param.BSIM3v32dl;
                 if (Param.BSIM3v32leff <= 0.0)
                     throw new SpiceSharpException("BSIM3v32: mosfet {0}, model {1}: Effective channel length <= 0".FormatString(Name, ModelTemperature.Name));
 
                 Param.BSIM3v32weff = Parameters.W + ModelParameters.Xw - 2.0 * Param.BSIM3v32dw;
                 if (Param.BSIM3v32weff <= 0.0)
                     throw new SpiceSharpException("BSIM3v32: mosfet {0}, model {1}:Effective channel width <= 0".FormatString(Name, ModelTemperature.Name));
-                Param.BSIM3v32leffCV = Parameters.L + ModelParameters.Xl - 2.0 * Param.BSIM3v32dlc;
+                Param.BSIM3v32leffCV = _length + ModelParameters.Xl - 2.0 * Param.BSIM3v32dlc;
                 if (Param.BSIM3v32leffCV <= 0.0)
                     throw new SpiceSharpException("BSIM3v32: mosfet {0}, model {1}: Effective channel length for C-V <= 0".FormatString(Name, ModelTemperature.Name));
 
@@ -736,52 +778,13 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v2Behaviors
             /* low field mobility multiplier */
             this.U0temp = Param.BSIM3v32u0temp * Parameters.Mulu0;
 
-            this.Tconst = this.U0temp * Param.BSIM3v32elm / (ModelTemperature.Cox
-                                  * Param.BSIM3v32weffCV * Param.BSIM3v32leffCV * T0);
+            // The size-dependent value is used, because T0 only holds the channel length term when the size is new
+            this.Tconst = Param.BSIM3v32tconst * Parameters.Mulu0;
 
             /* process source/drain series resistance */
             /* ACM model */
 
-            double DrainResistance, SourceResistance;
-
-            if (ModelParameters.AcmMod.Value == 0)
-            {
-                DrainResistance = ModelParameters.SheetResistance
-                                                * Parameters.DrainSquares;
-                SourceResistance = ModelParameters.SheetResistance
-                                                 * Parameters.SourceSquares;
-            }
-            else /* ACM > 0 */
-            {
-                ACM.SourceDrainResistances(
-                    ModelParameters.AcmMod,
-                    ModelParameters.Ld,
-                    ModelParameters.Ldif,
-                    ModelParameters.Hdif,
-                    ModelParameters.Wmlt,
-                    Parameters.W,
-                    ModelParameters.Xw,
-                    ModelParameters.SheetResistance,
-                    ModelParameters.Rd,
-                    ModelParameters.Rdc,
-                    Parameters.DrainSquares,
-                    ModelParameters.Rs,
-                    ModelParameters.Rsc,
-                    Parameters.SourceSquares,
-                    out DrainResistance,
-                    out SourceResistance
-                );
-            }
-            if (DrainResistance > 0.0)
-                this.DrainConductance = 1.0 / DrainResistance;
-            else
-                this.DrainConductance = 0.0;
-
-            if (SourceResistance > 0.0)
-                this.SourceConductance = 1.0 / SourceResistance;
-            else
-                this.SourceConductance = 0.0;
-
+            CalculateConductances();
             this.Cgso = Param.BSIM3v32cgso;
             this.Cgdo = Param.BSIM3v32cgdo;
 
@@ -1023,7 +1026,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v2Behaviors
             if ((ModelParameters.Calcacm.Value > 0) && (ModelParameters.AcmMod.Value != 12))
             {
                 words.Add("Warning: CALCACM = %d is wrong. Set back to 0.".FormatString(ModelParameters.Calcacm.Value));
-                ModelParameters.Calcacm = 0;
+                ModelParameters.Calcacm = new GivenParameter<int>(0, ModelParameters.Calcacm.Given);
             }
 
             if (Param.BSIM3v32noff < 0.1)
@@ -1212,17 +1215,17 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v2Behaviors
                 if (ModelParameters.Cgdo < 0.0)
                 {
                     words.Add("Warning: cgdo = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Cgdo));
-                    ModelParameters.Cgdo = 0.0;
+                    ModelParameters.Cgdo = new GivenParameter<double>(0.0, ModelParameters.Cgdo.Given);
                 }
                 if (ModelParameters.Cgso < 0.0)
                 {
                     words.Add("Warning: cgso = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Cgso));
-                    ModelParameters.Cgso = 0.0;
+                    ModelParameters.Cgso = new GivenParameter<double>(0.0, ModelParameters.Cgso.Given);
                 }
                 if (ModelParameters.Cgbo < 0.0)
                 {
                     words.Add("Warning: cgbo = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Cgbo));
-                    ModelParameters.Cgbo = 0.0;
+                    ModelParameters.Cgbo = new GivenParameter<double>(0.0, ModelParameters.Cgbo.Given);
                 }
 
             }
@@ -1234,11 +1237,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM3v2Behaviors
                 {
                     path = "b3v32check.log";
                 }
-                using (var writer = new StreamWriter(path))
-                {
-                    foreach (string line in words)
-                        writer.WriteLine(line);
-                }
+                CheckLog.Write(this, path, words);
             }
             return Fatal_Flag != 0;
         }
