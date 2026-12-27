@@ -22,6 +22,7 @@ public static class BSIM4Extensions
     /// <remarks>
     /// The "version" parameter of the model decides between BSIM4.5, BSIM4.6, BSIM4.7 and BSIM4.8 (default).
     /// BSIM4.5 is also used for older versions, which adds a warning to the validation results.
+    /// BSIM4.8 also supports its patch versions (4.8.0, 4.8.1, 4.8.2 and 4.8.3), and uses 4.8.3 if there is none.
     /// Models "name.1", "name.2", etc. are chosen based on their lmin, lmax, wmin and wmax parameters
     /// for transistors that use the model "name".
     /// </remarks>

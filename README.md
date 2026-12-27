@@ -16,6 +16,9 @@ reader.UseBSIM4(); // Levels 14 and 54, version 4.5, 4.6, 4.7 or 4.8 (default)
 
 BSIM4 versions before 4.5 use BSIM4.5, and add a warning to the validation results.
 
+BSIM4.8 also supports the patch versions 4.8.0, 4.8.1, 4.8.2 and 4.8.3. Version 4.8 without a patch version is 4.8.3. The
+other BSIM4 versions always use their last patch version (4.5.0, 4.6.5 and 4.7.0).
+
 ### Models with a minimum and maximum size
 
 BSIM3 and BSIM4 models can be limited to a range of sizes using `lmin`, `lmax`, `wmin` and `wmax`. Add a suffix to the

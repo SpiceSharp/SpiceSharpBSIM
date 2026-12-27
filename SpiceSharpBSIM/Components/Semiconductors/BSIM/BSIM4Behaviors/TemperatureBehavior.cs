@@ -1169,14 +1169,14 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                 Param.BSIM4Aechvb = (ModelParameters.Type > 0) ? 4.97232e-7 : 3.42537e-7;
                 Param.BSIM4Bechvb = (ModelParameters.Type > 0) ? 7.45669e11 : 1.16645e12;
 
-                if (ModelParameters.Dlcig < 0.0)
+                if (ModelTemperature.IntVersion >= Version.BSIM4v48V481 && ModelParameters.Dlcig < 0.0)
                 {
                     SpiceSharpWarning.Warning(this, "Warning: dlcig = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Dlcig));
                     ModelParameters.Dlcig = new GivenParameter<double>(0.0, ModelParameters.Dlcig.Given);
                 }
                 Param.BSIM4AechvbEdgeS = Param.BSIM4Aechvb * Param.BSIM4weff
                     * ModelParameters.Dlcig * Param.BSIM4ToxRatioEdge;
-                if (ModelParameters.Dlcigd < 0.0)
+                if (ModelTemperature.IntVersion >= Version.BSIM4v48V481 && ModelParameters.Dlcigd < 0.0)
                 {
                     SpiceSharpWarning.Warning(this, "Warning: dlcigd = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Dlcigd));
                     ModelParameters.Dlcigd = new GivenParameter<double>(0.0, ModelParameters.Dlcigd.Given);
@@ -2902,7 +2902,9 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                 words.Add("Warning: TNOIMOD=1 is not supported and may be removed from future version.");
             }
 
-            if (ModelParameters.TnoiMod.Value == 1)
+            // BSIM4.8.1 limits the noise coefficients for tnoimod=2 instead of the parameters
+            bool checkCorrelatedNoise = ModelParameters.TnoiMod.Value == 2 && ModelTemperature.IntVersion < Version.BSIM4v48V481;
+            if (ModelParameters.TnoiMod.Value == 1 || checkCorrelatedNoise)
             {
                 if (ModelParameters.Tnoia < 0.0)
                 {
@@ -2923,6 +2925,19 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                 {
                     words.Add("Warning: rnoib = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Rnoib));
                     ModelParameters.Rnoib = new GivenParameter<double>(0.0, ModelParameters.Rnoib.Given);
+                }
+            }
+            if (checkCorrelatedNoise)
+            {
+                if (ModelParameters.Tnoic < 0.0)
+                {
+                    words.Add("Warning: tnoic = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Tnoic));
+                    ModelParameters.Tnoic = new GivenParameter<double>(0.0, ModelParameters.Tnoic.Given);
+                }
+                if (ModelParameters.Rnoic < 0.0)
+                {
+                    words.Add("Warning: rnoic = {0:g} is negative. Set to zero.".FormatString(ModelParameters.Rnoic));
+                    ModelParameters.Rnoic = new GivenParameter<double>(0.0, ModelParameters.Rnoic.Given);
                 }
             }
 

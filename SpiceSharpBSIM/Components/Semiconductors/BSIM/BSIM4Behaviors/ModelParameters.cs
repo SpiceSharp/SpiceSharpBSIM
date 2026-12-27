@@ -94,8 +94,22 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
         [ParameterName("binunit"), ParameterInfo("Bin  unit  selector")]
         private GivenParameter<int> _binUnit = new GivenParameter<int>(1, false);
 
+        /// <summary>
+        /// Gets or sets the version. The versions 4.8.0, 4.8.1, 4.8.2 and 4.8.3 are supported, and 4.8.3 is used by default.
+        /// </summary>
         [ParameterName("version"), ParameterInfo("parameter for model version")]
         private GivenParameter<string> _version = new GivenParameter<string>();
+
+        /// <summary>
+        /// Converts a doping concentration to 1/cm^3 if it is large enough to be specified in 1/m^3. The limit depends on
+        /// the version, which can be specified after the doping concentration.
+        /// </summary>
+        private GivenParameter<double> ConvertDoping(GivenParameter<double> value)
+        {
+            VersionHelper.TryParse(_version.Value, out var version);
+            double limit = version >= BSIM4Behaviors.Version.BSIM4v48V483 ? 1.0e23 : 1.000001e24;
+            return value.Value > limit ? new GivenParameter<double>(value.Value * 1e-6, value.Given) : value;
+        }
 
         [ParameterName("eot"), ParameterInfo("Equivalent gate oxide thickness in meters")]
         [Finite]
@@ -264,14 +278,11 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
         [Finite]
         public GivenParameter<double> Nsd
         {
-            get => _nsd;
+            get => ConvertDoping(_nsd);
             set
             {
                 Utility.Finite(value, nameof(Nsd));
-                if (value > 1.0e23) /* 4.8.3 */
-                    _nsd = value * 1e-6;
-                else
-                    _nsd = value;
+                _nsd = value;
             }
         }
         private GivenParameter<double> _nsd = new GivenParameter<double>(1.0e20, false);
@@ -284,14 +295,11 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
         [Finite]
         public GivenParameter<double> Ngate
         {
-            get => _ngate;
+            get => ConvertDoping(_ngate);
             set
             {
                 Utility.Finite(value, nameof(Ngate));
-                if (value > 1.0e23) /* 4.8.3 */
-                    _ngate = value * 1e-6;
-                else
-                    _ngate = value;
+                _ngate = value;
             }
         }
         private GivenParameter<double> _ngate = new GivenParameter<double>(0, false);

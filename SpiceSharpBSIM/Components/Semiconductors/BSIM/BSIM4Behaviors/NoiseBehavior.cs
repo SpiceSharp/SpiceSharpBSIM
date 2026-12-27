@@ -382,15 +382,19 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                 npart_c = ModelParameters.Rnoic * (1.0 + T8
                        * ModelParameters.Tnoic * Leff);
                 /* Limits added for rnoia, rnoib, rnoic, tnoia, tnoib and tnoic in BSIM4.8.1 */
+                bool limitNoise = ModelTemperature.IntVersion >= Version.BSIM4v48V481;
                 T9 = gamma * delta;
-                if (T9 > 0)
+                if (T9 > 0 || !limitNoise)
                     ctnoi = epsilon / Math.Sqrt(gamma * delta) * (2.5316 * npart_c);
                 else
                     ctnoi = 1.0;
-                if (ctnoi > 1)
-                    ctnoi = 1;
-                if (ctnoi < 0)
-                    ctnoi = 0;
+                if (limitNoise)
+                {
+                    if (ctnoi > 1)
+                        ctnoi = 1;
+                    if (ctnoi < 0)
+                        ctnoi = 0;
+                }
 
                 npart_beta = ModelParameters.Rnoia * (1.0 + T8
                     * ModelParameters.Tnoia * Leff);
@@ -403,7 +407,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                 C0 = this._coxeff * Param.BSIM4weffCV * Parameters.Nf * Param.BSIM4leffCV;
                 T0 = C0 / this._noiGd0;
 
-                if (gamma > 0 && delta > 0)
+                if ((gamma > 0 && delta > 0) || !limitNoise)
                     sigrat = T0 * Math.Sqrt(delta / gamma);
                 else
                     sigrat = 0.0;

@@ -101,6 +101,8 @@ public class ModelConsistencyTests : Framework
                 parameters[item[0]] = item[1];
         }
         model.TrySetParameter("path", Path.Combine(TestContext.CurrentContext.WorkDirectory, $"check_{Guid.NewGuid():N}.log"));
+        if (parameters.Remove("version", out string version))
+            model.SetParameter("version", version);
         ApplyParameters(model, string.Join(" ", parameters.Select(p => p.Key + "=" + p.Value)));
         return model;
     }
@@ -789,6 +791,193 @@ public class ModelConsistencyTests : Framework
     [Test]
     public void When_BSIM4OxideTemperatureNotPositive_Expect_Exception()
         => Assert.Throws(Is.InstanceOf<Exception>(), () => Currents(CreateCircuit("BSIM4", new[] { 1.0, 1.0, 0.0, 0.0 }, "tempeot=0")));
+
+    [TestCase("4.8.0")]
+    [TestCase("4.8.1")]
+    [TestCase("4.8.2")]
+    public void When_BSIM4PatchVersion_Expect_TunnelingOfBSIM4v7(string version)
+    {
+        // The gate tunneling only changed in BSIM4.8.3
+        foreach (double gate in new[] { -0.8, 0.4, 1.1 })
+        {
+            foreach (double drain in new[] { 1.0, -1.0 })
+            {
+                var bias = new[] { drain, gate, 0.0, -0.2 };
+                const string model = "igcmod=2 igbmod=1 ngate=5e19";
+                var reference = CreateCircuit("BSIM4v7", bias, model);
+                var actual = CreateCircuit("BSIM4", bias, model + " version=" + version);
+                AssertClose(Currents(actual), Currents(reference), 1e-9);
+                var actualAdmittances = Admittances(actual);
+                var referenceAdmittances = Admittances(reference);
+                AssertClose(Flatten(actualAdmittances), Flatten(referenceAdmittances), 1e-9);
+                for (int i = 0; i < 4; i++)
+                {
+                    // The gate conductances are much smaller than the others
+                    double scale = Enumerable.Range(0, 4).Max(j => Math.Abs(referenceAdmittances[i, j].Real));
+                    for (int j = 0; j < 4; j++)
+                        Assert.That(actualAdmittances[i, j].Real, Is.EqualTo(referenceAdmittances[i, j].Real).Within(1e-6 * scale), $"{i}, {j}");
+                }
+            }
+        }
+    }
+
+    [Test]
+    public void When_BSIM4LatestPatchVersion_Expect_Default([Values("4.8", "4.83", "4.8.3")] string version)
+    {
+        var bias = new[] { 1.0, 0.9, 0.0, -0.2 };
+        const string model = "igcmod=1 igbmod=1 mobmod=5 ua= uc= uc1= ngate=5e19";
+        var expected = Currents(CreateCircuit("BSIM4", bias, model));
+        double[] actual = null;
+        var warnings = Warnings(() => actual = Currents(CreateCircuit("BSIM4", bias, model + " version=" + version)));
+        AssertClose(actual, expected, 1e-12);
+        Assert.That(warnings.Where(w => w.Contains("version")), Is.Empty);
+        Assert.That(Currents(CreateCircuit("BSIM4", bias, model + " version=4.8.2"))[1],
+            Is.Not.EqualTo(expected[1]).Within(1e-3 * Math.Abs(expected[1])));
+    }
+
+    [Test]
+    public void When_BSIM4UnknownPatchVersion_Expect_LatestWithWarning()
+    {
+        var bias = new[] { 1.0, 0.9, 0.0, -0.2 };
+        double[] actual = null;
+        var warnings = Warnings(() => actual = Currents(CreateCircuit("BSIM4", bias, "version=4.8.9")));
+        AssertClose(actual, Currents(CreateCircuit("BSIM4", bias)), 1e-12);
+        Assert.That(warnings.Any(w => w.Contains("wrong version number")), Is.True);
+    }
+
+    [Test]
+    public void When_BSIM4PatchVersion_Expect_DerivativesOfCurrent(
+        [Values("4.8.0", "4.8.1", "4.8.2", "4.8.3")] string version, [Values(-0.8, 1.0)] double gate, [Values(0, 1, 3)] int pin)
+    {
+        string model = "igcmod=2 igbmod=1 aigbacc=1e-2 aigbinv=0.8e-2 ngate=5e19 rsh=0 version=" + version;
+        const double h = 1e-4;
+        double[] Bias(double delta)
+        {
+            var bias = new[] { 1.0, gate, 0.0, -0.3 };
+            bias[pin] += delta;
+            return bias;
+        }
+        var admittances = Admittances(CreateCircuit("BSIM4", Bias(0.0), model));
+        double expected = (Currents(CreateCircuit("BSIM4", Bias(h), model))[1] - Currents(CreateCircuit("BSIM4", Bias(-h), model))[1]) / (2 * h);
+        Assert.That(admittances[1, pin].Real, Is.EqualTo(expected).Within(1e-5 * admittances[1, 1].Magnitude * 1e-3 + 1e-3 * Math.Abs(expected)));
+    }
+
+    [TestCase("4.8.0", false)]
+    [TestCase("4.8.1", false)]
+    [TestCase("4.8.2", true)]
+    [TestCase("4.8.3", true)]
+    public void When_BSIM4PatchVersion_Expect_GidlClamp(string version, bool clamped)
+    {
+        // Vbd - fgidl is 0.4 V here, so the factor exp(kgidl / (Vbd - fgidl)) is only small if the voltage is clamped
+        var bias = new[] { 1.0, -1.0, 0.0, 0.0 };
+        const string model = "igcmod=0 igbmod=0 gidlmod=1 agidl=1e-6 bgidl=1e9 rgidl=1 egidl=0.1 cgidl=0.5 fgidl=-1.4 version=";
+        double free = Currents(CreateCircuit("BSIM4", bias, model + version + " kgidl=0"))[0];
+        double actual = Currents(CreateCircuit("BSIM4", bias, model + version + " kgidl=0.2"))[0];
+        if (clamped)
+            Assert.That(actual, Is.LessThan(1e-3 * free));
+        else
+            Assert.That(actual, Is.EqualTo(free * Math.Exp(0.5)).Within(1e-3 * free));
+    }
+
+    [Test]
+    public void When_BSIM4PatchVersion_Expect_DopingLimit([Values("ngate", "nsd")] string name, [Values] bool versionFirst)
+    {
+        foreach (var (version, expected) in new[] { ("4.8.0", 5e23), ("4.8.1", 5e23), ("4.8.2", 5e23), ("4.8.3", 5e17), ("4.8", 5e17) })
+        {
+            var model = new BSIM4Model("mod");
+            if (versionFirst)
+                model.SetParameter("version", version);
+            model.SetParameter(name, 5e23);
+            if (!versionFirst)
+                model.SetParameter("version", version);
+            foreach (var entity in new[] { model, model.Clone() })
+            {
+                var actual = entity.GetProperty<GivenParameter<double>>(name);
+                Assert.That(actual.Given, Is.True);
+                Assert.That(actual.Value, Is.EqualTo(expected).Within(1e-9 * expected));
+            }
+        }
+    }
+
+    [Test]
+    public void When_BSIM4PatchVersion_Expect_FringeCapacitanceDefault()
+    {
+        const double eps0 = 8.85418e-12;
+        double Fringe(double eps, double tox) => 2.0 * eps * eps0 / Math.PI * Math.Log(1.0 + 0.4e-6 / tox);
+        double Default(string version, string model)
+        {
+            var ckt = CreateCircuit("BSIM4", new[] { 0.0, 0.0, 0.0, 0.0 }, "igcmod=0 igbmod=0 cf= epsrox=5 version=" + version + " " + model);
+            Currents(ckt);
+            return ((BSIM4Model)ckt["mod"]).Parameters.Cf;
+        }
+        const string newMaterial = "mtrlmod=1 mtrlcompatmod=1 eot=1.5e-9 toxe=3e-9";
+        const string derived = "toxe= toxp=1.5e-9 dtox=0.5e-9";
+        foreach (var (version, material, oxide) in new[] {
+            ("4.8.0", Fringe(5, 3e-9), Fringe(5, 3e-9)), ("4.8.1", Fringe(5, 3e-9), Fringe(5, 3e-9)),
+            ("4.8.2", Fringe(3.9, 1.5e-9), Fringe(5, 2e-9)), ("4.8.3", Fringe(3.9, 1.5e-9), Fringe(5, 2e-9)) })
+        {
+            Assert.That(Default(version, newMaterial), Is.EqualTo(material).Within(1e-5 * material), version);
+            Assert.That(Default(version, derived), Is.EqualTo(oxide).Within(1e-5 * oxide), version);
+        }
+    }
+
+    [TestCase(5, "uc", -0.0465e-9, -0.0465)]
+    [TestCase(5, "uc1", -0.056e-9, -0.056)]
+    [TestCase(6, "ua", 1e-9, 1e-15)]
+    public void When_BSIM4PatchVersion_Expect_MobilityDefaults(int mobmod, string name, double v480, double newer)
+    {
+        foreach (var (version, expected) in new[] { ("4.8.0", v480), ("4.8.1", newer), ("4.8.2", newer), ("4.8.3", newer) })
+        {
+            var ckt = CreateCircuit("BSIM4", new[] { 1.0, 1.0, 0.0, 0.0 }, $"mobmod={mobmod} {name}= version={version}");
+            Currents(ckt);
+            Assert.That(ckt["mod"].GetProperty<GivenParameter<double>>(name).Value, Is.EqualTo(expected).Within(1e-9 * Math.Abs(expected)));
+        }
+    }
+
+    [Test]
+    public void When_BSIM4PatchVersion_Expect_NegativeOverlapTunneling()
+    {
+        // A negative dlcig is only set to zero since BSIM4.8.1
+        var bias = new[] { 0.0, 1.0, 0.0, 0.0 };
+        double Gate(string version, string dlcig)
+            => Currents(CreateCircuit("BSIM4", bias, $"igcmod=1 igbmod=0 dlcig={dlcig} dlcigd={dlcig} version={version}"))[1];
+        double zero = Gate("4.8.0", "0"), positive = Gate("4.8.0", "1e-8");
+        Assert.That(Gate("4.8.0", "-1e-8"), Is.EqualTo(2 * zero - positive).Within(1e-6 * Math.Abs(zero)));
+        Assert.That(Gate("4.8.1", "-1e-8"), Is.EqualTo(zero).Within(1e-6 * Math.Abs(zero)));
+        Assert.That(Math.Abs(positive - zero), Is.GreaterThan(1e-3 * Math.Abs(zero)));
+    }
+
+    [Test]
+    public void When_BSIM4PatchVersion_Expect_CorrelatedNoiseLimits()
+    {
+        double NoiseAt(string type, string model)
+        {
+            var ckt = CreateCircuit(type, new[] { 1.0, 0.8, 0.0, 0.0 }, "igcmod=0 igbmod=0 tnoimod=2 fnoimod=0 kf=0 " + model);
+
+            // The correlation only matters if the induced gate noise is not shorted
+            ckt.Remove("Vg");
+            ckt.Add(new Resistor("Rg", "in", "g", 1e4));
+            ckt.Add(new VoltageSource("Vin", "in", "0", 0.8));
+            ckt.Remove("Vd");
+            ckt.Add(new Resistor("Rd", "vdd", "d", 1.0));
+            ckt.Add(new VoltageSource("Vdd", "vdd", "0", 1.0));
+            var noise = new Noise("noise", "Vin", "d", new[] { 1e9 });
+            var export = new RealPropertyExport(noise, "M1", "noise");
+            double result = 0.0;
+            foreach (int _ in noise.Run(ckt, Noise.ExportNoise))
+                result = export.Value;
+            return result;
+        }
+
+        // The correlation coefficient is larger than 1 for a large rnoic, which has a limit since BSIM4.8.1
+        const string large = "rnoic=5", normal = "rnoic=0.395";
+        double reference = NoiseAt("BSIM4v7", large);
+        Assert.That(NoiseAt("BSIM4", large + " version=4.8.0"), Is.EqualTo(reference).Within(1e-9 * Math.Abs(reference)));
+        Assert.That(NoiseAt("BSIM4", large + " version=4.8.1"), Is.Not.EqualTo(reference).Within(1e-3 * Math.Abs(reference)));
+        reference = NoiseAt("BSIM4v7", normal);
+        foreach (string version in new[] { "4.8.0", "4.8.1", "4.8.2", "4.8.3" })
+            Assert.That(NoiseAt("BSIM4", normal + " version=" + version), Is.EqualTo(reference).Within(1e-9 * Math.Abs(reference)));
+    }
 
     private static List<string> Warnings(Action action)
     {

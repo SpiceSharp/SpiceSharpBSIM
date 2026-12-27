@@ -98,7 +98,12 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
         /// <summary>
         /// Gets whether the version of the model is one that this implementation supports.
         /// </summary>
-        public bool IsSupportedVersion => Parameters.Version.Value is "4.8" or "4.8.0" or "4.80" or "4.8.1" or "4.81" or "4.8.2" or "4.82" or "4.8.3" or "4.83";
+        public bool IsSupportedVersion { get; private set; }
+
+        /// <summary>
+        /// Gets the version of the model. This is the latest version if the version is not supported.
+        /// </summary>
+        public Version IntVersion { get; private set; }
         public double Vcrit { get; private set; }
         public double Factor1 { get; private set; }
         public double Vtm0 { get; private set; }
@@ -282,6 +287,8 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             }
             if (!Parameters.Version.Given)
                 Parameters.Version = new GivenParameter<string>("4.8.3", false);
+            IsSupportedVersion = VersionHelper.TryParse(Parameters.Version.Value, out var version);
+            IntVersion = version;
             if (!Parameters.Vddeot.Given)
                 Parameters.Vddeot = new GivenParameter<double>((Parameters.Type > 0) ? 1.5 : -1.5, false);
             if (!Parameters.Toxp.Given)
@@ -296,7 +303,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                 Parameters.Eu = new GivenParameter<double>((Parameters.Type > 0) ? 1.67 : 1.0, false);
             if (!Parameters.Ucs.Given)
                 Parameters.Ucs = new GivenParameter<double>((Parameters.Type > 0) ? 1.67 : 1.0, false);
-            if (Parameters.Version.Value is "4.8.0" or "4.80" or "4.8")
+            if (IntVersion < Version.BSIM4v48V481)
             {
                 if (!Parameters.Ua.Given)
                     Parameters.Ua = new GivenParameter<double>(((Parameters.MobMod == 2)) ? 1.0e-15 : 1.0e-9, false);
@@ -562,6 +569,12 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             }
             if (!Parameters.Dwj.Given)
                 Parameters.Dwj = new GivenParameter<double>(Parameters.Dwc, false);
+            if (IntVersion < Version.BSIM4v48V482 && !Parameters.Cf.Given)
+            {
+                // This does not consider toxp and dtox if toxe is not specified
+                Parameters.Cf = new GivenParameter<double>(2.0 * Parameters.Epsrox * EPS0 / Math.PI
+                               * Math.Log(1.0 + 0.4e-6 / Parameters.Toxe), false);
+            }
             if (!Parameters.DunitAreaJctCap.Given)
                 Parameters.DunitAreaJctCap = new GivenParameter<double>(Parameters.SunitAreaJctCap, false);
             if (!Parameters.DunitLengthSidewallJctCap.Given)
@@ -772,7 +785,8 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             }
 
 
-            if (!Parameters.Cf.Given)
+            // BSIM4.8.2 does not define a default for mtrlmod=1, so it uses the one of BSIM4.8.3
+            if (IntVersion >= Version.BSIM4v48V482 && !Parameters.Cf.Given)
                 Parameters.Cf = new GivenParameter<double>(2.0 * epsrox * EPS0 / Math.PI
                                * Math.Log(1.0 + 0.4e-6 / toxe), false);
 

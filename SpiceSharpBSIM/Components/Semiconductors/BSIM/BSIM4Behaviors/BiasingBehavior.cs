@@ -2529,6 +2529,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
             else
             {
                 /* v4.7 New Gidl/GISL model */
+                bool clampGidl = ModelTemperature.IntVersion >= Version.BSIM4v48V482;
 
                 /* GISL */
                 if (ModelParameters.MtrlMod == 0)
@@ -2561,7 +2562,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
 
                     }
                     T4 = vbs - Param.BSIM4fgisl;
-                    bool gislClamped = T4 > ModelParameters.GidlClamp;
+                    bool gislClamped = clampGidl && T4 > ModelParameters.GidlClamp;
                     if (gislClamped)
                         T4 = ModelParameters.GidlClamp;
                     if (T4 == 0)
@@ -2624,7 +2625,7 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                         Ggidlg = T3 * dT1_dVg;
                     }
                     T4 = vbd - Param.BSIM4fgidl;
-                    bool gidlClamped = T4 > ModelParameters.GidlClamp;
+                    bool gidlClamped = clampGidl && T4 > ModelParameters.GidlClamp;
                     if (gidlClamped)
                         T4 = ModelParameters.GidlClamp;
                     if (T4 == 0)
@@ -2711,6 +2712,18 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                 tmp = Vtm;
             else /* ModelParameters.TempMod = 2 , 3*/
                 tmp = Vtm0;
+
+            // The tunneling currents are proportional to the applied voltages since BSIM4.8.3, and to the voltages after
+            // poly depletion (gate) and limiting (bulk) before
+            double VgTunnel = Vgs, dVgTunnel_dVg = 1.0, VbTunnel = Vbs, dVbTunnel_dVb = 1.0;
+            if (ModelTemperature.IntVersion < Version.BSIM4v48V483)
+            {
+                VgTunnel = Vgs_eff;
+                dVgTunnel_dVg = dVgs_eff_dVg;
+                VbTunnel = Vbseff;
+                dVbTunnel_dVb = dVbseff_dVb;
+            }
+
             if (ModelParameters.IgcMod.Value != 0)
             {
                 T0 = tmp * Param.BSIM4nigc;
@@ -2759,10 +2772,10 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                     dVaux_dVg *= dVgs_eff_dVg;
                 }
 
-                T2 = Vgs * Vaux;
-                dT2_dVg = Vaux + Vgs * dVaux_dVg;
-                dT2_dVd = Vgs * dVaux_dVd;
-                dT2_dVb = Vgs * dVaux_dVb;
+                T2 = VgTunnel * Vaux;
+                dT2_dVg = dVgTunnel_dVg * Vaux + VgTunnel * dVaux_dVg;
+                dT2_dVd = VgTunnel * dVaux_dVd;
+                dT2_dVb = VgTunnel * dVaux_dVb;
 
                 T11 = Param.BSIM4Aechvb;
                 T12 = Param.BSIM4Bechvb;
@@ -2985,9 +2998,9 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                     dVaux_dVg = -dVaux_dVb * dVgs_eff_dVg;
                 }
 
-                T2 = (Vgs - Vbs) * Vaux;
-                dT2_dVg = Vaux + (Vgs - Vbs) * dVaux_dVg;
-                dT2_dVb = -Vaux + (Vgs - Vbs) * dVaux_dVb * dVbseff_dVb; /* to Vbs, not Vbseff */
+                T2 = (VgTunnel - VbTunnel) * Vaux;
+                dT2_dVg = dVgTunnel_dVg * Vaux + (VgTunnel - VbTunnel) * dVaux_dVg;
+                dT2_dVb = -dVbTunnel_dVb * Vaux + (VgTunnel - VbTunnel) * dVaux_dVb * dVbseff_dVb; /* to Vbs, not Vbseff */
 
                 T11 = 4.97232e-7 * Param.BSIM4weff
                     * Param.BSIM4leff * Param.BSIM4ToxRatio;
@@ -3046,10 +3059,10 @@ namespace SpiceSharpBSIM.Components.Semiconductors.BSIM.BSIM4Behaviors
                     dVaux_dVg *= dVoxdepinv_dVg;
                 }
 
-                T2 = (Vgs - Vbs) * Vaux;
-                dT2_dVg = Vaux + (Vgs - Vbs) * dVaux_dVg;
-                dT2_dVd = (Vgs - Vbs) * dVaux_dVd;
-                dT2_dVb = -Vaux + (Vgs - Vbs) * dVaux_dVb * dVbseff_dVb; /* to Vbs, not Vbseff */
+                T2 = (VgTunnel - VbTunnel) * Vaux;
+                dT2_dVg = dVgTunnel_dVg * Vaux + (VgTunnel - VbTunnel) * dVaux_dVg;
+                dT2_dVd = (VgTunnel - VbTunnel) * dVaux_dVd;
+                dT2_dVb = -dVbTunnel_dVb * Vaux + (VgTunnel - VbTunnel) * dVaux_dVb * dVbseff_dVb; /* to Vbs, not Vbseff */
 
                 T11 *= 0.75610;
                 T12 *= 1.31724;

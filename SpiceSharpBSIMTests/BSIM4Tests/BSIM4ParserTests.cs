@@ -23,6 +23,7 @@ public class BSIM4ParserTests : ParserFramework
 
     [TestCase("level=14", typeof(BSIM4Model))]
     [TestCase("level=54 version=4.8.3", typeof(BSIM4Model))]
+    [TestCase("level=54 version=4.8.1", typeof(BSIM4Model))]
     [TestCase("level=14 version=4.7", typeof(BSIM4v7Model))]
     [TestCase("level=14 version=4.6", typeof(BSIM4v6Model))]
     [TestCase("level=54 version=4.6.5", typeof(BSIM4v6Model))]
