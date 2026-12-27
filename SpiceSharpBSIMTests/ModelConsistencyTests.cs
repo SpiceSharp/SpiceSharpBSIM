@@ -20,8 +20,11 @@ namespace SpiceSharpBSIMTests;
 [TestFixture]
 public class ModelConsistencyTests : Framework
 {
-    private static readonly string[] _all = { "BSIM1", "BSIM2", "BSIM3v0", "BSIM3v1", "BSIM3v2", "BSIM3", "BSIM4v7", "BSIM4" };
-    private static readonly string[] _bsim4 = { "BSIM4v7", "BSIM4" };
+    // BSIM4.5 has one set of gate tunneling parameters for the source and the drain
+    private static readonly string _bsim4v5Card = _bsim4Card.Replace("aigs=", "aigsd=").Replace("bigs=", "bigsd=").Replace("cigs=", "cigsd=")
+        .Replace("aigd=0.0115 bigd=0.0028 cigd=0.0021 ", "");
+    private static readonly string[] _all = { "BSIM1", "BSIM2", "BSIM3v0", "BSIM3v1", "BSIM3v2", "BSIM3", "BSIM4v5", "BSIM4v7", "BSIM4" };
+    private static readonly string[] _bsim4 = { "BSIM4v5", "BSIM4v7", "BSIM4" };
     private static readonly string[] _bsim3 = { "BSIM3v0", "BSIM3v1", "BSIM3v2", "BSIM3" };
     private static readonly string[] _pins = { "d", "g", "s", "b" };
 
@@ -67,7 +70,7 @@ public class ModelConsistencyTests : Framework
         "tpbswg=0.005 tcjswg=0.001 xtis=3 xtid=3 dmcg=5e-008 dmdg=5e-008 dmcgt=6e-008 dwj=4.5e-008 xgw=3e-007 " +
         "xgl=4e-008 rshg=0.4 gbmin=1e-010 rbpb=5 rbpd=15 rbps=15 rbdb=15 rbsb=15 ngcon=1";
 
-    private static double Supply(string type) => type switch { "BSIM1" or "BSIM2" => 3.0, "BSIM4v7" or "BSIM4" => 1.2, _ => 2.5 };
+    private static double Supply(string type) => type switch { "BSIM1" or "BSIM2" => 3.0, "BSIM4v5" or "BSIM4v7" or "BSIM4" => 1.2, _ => 2.5 };
 
     /// <summary>
     /// Creates a model. An override without a value removes the parameter from the model card.
@@ -82,11 +85,12 @@ public class ModelConsistencyTests : Framework
             "BSIM3v1" => new BSIM3v1Model("mod"),
             "BSIM3v2" => new BSIM3v2Model("mod"),
             "BSIM3" => new BSIM3Model("mod"),
+            "BSIM4v5" => new BSIM4v5Model("mod"),
             "BSIM4v7" => new BSIM4v7Model("mod"),
             "BSIM4" => new BSIM4Model("mod"),
             _ => throw new ArgumentException(type)
         };
-        string card = type switch { "BSIM1" => _bsim1Card, "BSIM2" => _bsim2Card, "BSIM4v7" or "BSIM4" => _bsim4Card, _ => _bsim3Card };
+        string card = type switch { "BSIM1" => _bsim1Card, "BSIM2" => _bsim2Card, "BSIM4v5" => _bsim4v5Card, "BSIM4v7" or "BSIM4" => _bsim4Card, _ => _bsim3Card };
         var parameters = card.Split(' ').Select(p => p.Split('=')).ToDictionary(p => p[0], p => p[1]);
         foreach (var item in overrides.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split('=')))
         {
@@ -110,6 +114,7 @@ public class ModelConsistencyTests : Framework
             "BSIM3v1" => new BSIM3v1(name),
             "BSIM3v2" => new BSIM3v2(name),
             "BSIM3" => new BSIM3(name),
+            "BSIM4v5" => new BSIM4v5(name),
             "BSIM4v7" => new BSIM4v7(name),
             "BSIM4" => new BSIM4(name),
             _ => throw new ArgumentException(type)
@@ -196,6 +201,7 @@ public class ModelConsistencyTests : Framework
             "BSIM3v1" => new IEntity[] { new BSIM3v1Model("m"), new BSIM3v1("M") },
             "BSIM3v2" => new IEntity[] { new BSIM3v2Model("m"), new BSIM3v2("M") },
             "BSIM3" => new IEntity[] { new BSIM3Model("m"), new BSIM3("M") },
+            "BSIM4v5" => new IEntity[] { new BSIM4v5Model("m"), new BSIM4v5("M") },
             "BSIM4v7" => new IEntity[] { new BSIM4v7Model("m"), new BSIM4v7("M") },
             _ => new IEntity[] { new BSIM4Model("m"), new BSIM4("M") },
         };
@@ -247,7 +253,9 @@ public class ModelConsistencyTests : Framework
     public void When_DrainAndSourceSwapped_Expect_SwappedAdmittances(string type)
     {
         double v = Supply(type);
-        string model = _bsim4.Contains(type) ? "aigs=0.0115 bigs=0.0028 cigs=0.0021 cjs=0.0005 cjswgs=5e-10" : "";
+        string model = _bsim4.Contains(type) ? "cjs=0.0005 cjswgs=5e-10" : "";
+        if (type is "BSIM4v7" or "BSIM4")
+            model += " aigs=0.0115 bigs=0.0028 cigs=0.0021";
         var forward = Admittances(CreateCircuit(type, new[] { 0.8 * v, 0.9 * v, 0.05 * v, -0.1 * v }, model));
         var reverse = Admittances(CreateCircuit(type, new[] { 0.05 * v, 0.9 * v, 0.8 * v, -0.1 * v }, model));
         var swapped = new Complex[4, 4];
@@ -305,7 +313,7 @@ public class ModelConsistencyTests : Framework
     {
         double v = Supply(type);
         var bias = new[] { v, v, 0.0, 0.0 };
-        var (name, value) = type switch { "BSIM1" or "BSIM2" => ("tox", 3e-2), "BSIM4v7" or "BSIM4" => ("toxe", 2.2e-9), _ => ("tox", 1.3e-8) };
+        var (name, value) = type switch { "BSIM1" or "BSIM2" => ("tox", 3e-2), "BSIM4v5" or "BSIM4v7" or "BSIM4" => ("toxe", 2.2e-9), _ => ("tox", 1.3e-8) };
         var ckt = CreateCircuit(type, bias);
         var op = Tighten(new OP("op"));
         Currents(op, ckt);
@@ -337,6 +345,8 @@ public class ModelConsistencyTests : Framework
     [TestCase("BSIM3", "", "nqsmod=1")]
     [TestCase("BSIM3", "", "acnqsmod=1")]
     [TestCase("BSIM3v2", "", "nqsmod=1")]
+    [TestCase("BSIM4v5", "rgatemod=2 rbodymod=2", "")]
+    [TestCase("BSIM4v5", "rgatemod=1 xgl=2e-7", "")]
     [TestCase("BSIM4v7", "rgatemod=2 rbodymod=2", "")]
     [TestCase("BSIM4v7", "rgatemod=1 xgl=2e-7", "")]
     [TestCase("BSIM4", "rgatemod=2 rbodymod=2", "")]
@@ -457,7 +467,7 @@ public class ModelConsistencyTests : Framework
     }
 
     [Test]
-    public void When_ModelsShareLogFile_Expect_NoException([Values("BSIM3v1", "BSIM3v2", "BSIM3", "BSIM4v7", "BSIM4")] string type)
+    public void When_ModelsShareLogFile_Expect_NoException([Values("BSIM3v1", "BSIM3v2", "BSIM3", "BSIM4v5", "BSIM4v7", "BSIM4")] string type)
     {
         string path = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"shared_{type}.log");
         Assert.DoesNotThrow(() => System.Threading.Tasks.Parallel.For(0, 24, _ =>
@@ -643,13 +653,20 @@ public class ModelConsistencyTests : Framework
         Assert.That(NoiseAt("idovvds=1"), Is.LessThan(0.1 * reference));
     }
 
+    [TestCase("BSIM4v5", "4.5.0")]
     [TestCase("BSIM4v7", "4.7.0")]
     [TestCase("BSIM4", "4.8.3")]
     public void When_BSIM4VersionNotSpecified_Expect_Default(string type, string expected)
     {
         var ckt = CreateCircuit(type, new[] { 1.0, 1.0, 0.0, 0.0 });
         var warnings = Warnings(() => Currents(ckt));
-        string actual = type == "BSIM4" ? ((BSIM4Model)ckt["mod"]).Parameters.Version : ((BSIM4v7Model)ckt["mod"]).Parameters.Version;
+        string actual = ckt["mod"] switch
+        {
+            BSIM4v5Model model => model.Parameters.Version,
+            BSIM4v7Model model => model.Parameters.Version,
+            BSIM4Model model => model.Parameters.Version,
+            _ => throw new ArgumentException(type)
+        };
         Assert.That(actual, Is.EqualTo(expected));
         Assert.That(warnings.Where(w => w.Contains("version")), Is.Empty);
     }

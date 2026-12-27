@@ -11,10 +11,10 @@ var reader = new SpiceSharpReader();
 reader.UseBSIM1(); // Level 4
 reader.UseBSIM2(); // Level 5
 reader.UseBSIM3(); // Levels 8 and 49, version 3.0, 3.1, 3.2 or 3.3 (default)
-reader.UseBSIM4(); // Levels 14 and 54, version 4.7 or 4.8 (default)
+reader.UseBSIM4(); // Levels 14 and 54, version 4.5, 4.7 or 4.8 (default)
 ```
 
-Older BSIM4 versions use BSIM4.7, and add a warning to the validation results.
+BSIM4 versions before 4.5 use BSIM4.5, version 4.6 uses BSIM4.7, and both add a warning to the validation results.
 
 ### Models with a minimum and maximum size
 
