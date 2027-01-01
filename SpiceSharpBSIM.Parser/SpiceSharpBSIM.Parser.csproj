@@ -9,7 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="SpiceSharp-Parser" Version="3.4.4" />
+    <PackageReference Include="SpiceSharp-Parser" Version="3.4.7" />
   </ItemGroup>
 
     <ItemGroup>
@@ -24,7 +24,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Update="SpiceSharp" Version="3.3.0" />
+    <PackageReference Update="SpiceSharp" Version="3.4.0" />
   </ItemGroup>
 
   <ItemGroup>
